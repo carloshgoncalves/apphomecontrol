@@ -1,0 +1,2 @@
+ALTER TABLE hc_conta
+  MODIFY agencia VARCHAR(30) NOT NULL;

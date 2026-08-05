@@ -1,0 +1,206 @@
+<?php
+
+require_once __DIR__ . '/cDataBase.php';
+
+class cLancamento
+{
+    private ?int $id = null;
+    private ?int $idUsuario = null;
+    private ?int $idConta = null;
+    private ?int $idCategoria = null;
+    private ?string $dataMovimento = null;
+    private ?string $descricao = null;
+    private string $tipo = 'despesa';
+    private float $valor = 0.0;
+    private string $status = 'ativo';
+    private ?string $observacao = null;
+
+    public function __construct(?int $id = null, ?int $idUsuario = null)
+    {
+        if ($id && $idUsuario) {
+            $this->initById($id, $idUsuario);
+        }
+    }
+
+    public function initById(int $id, ?int $idUsuario = null): void
+    {
+        $db = cDataBase::getConnection();
+        $stmt = $db->prepare('SELECT * FROM hc_lancamento WHERE id = :id LIMIT 1');
+        $stmt->execute(['id' => $id]);
+
+        if ($row = $stmt->fetch()) {
+            $this->id = (int)$row['id'];
+            $this->idUsuario = (int)$row['id_usuario'];
+            $this->idConta = (int)$row['id_conta'];
+            $this->idCategoria = $row['id_categoria'] !== null ? (int)$row['id_categoria'] : null;
+            $this->dataMovimento = $row['data_movimento'];
+            $this->descricao = $row['descricao'];
+            $this->tipo = $row['tipo'];
+            $this->valor = (float)$row['valor'];
+            $this->status = $row['status'];
+            $this->observacao = $row['observacao'];
+        }
+    }
+
+    public function save(): bool
+    {
+        return $this->id ? $this->update() : $this->insert();
+    }
+
+    private function insert(): bool
+    {
+        $db = cDataBase::getConnection();
+        $stmt = $db->prepare(
+            'INSERT INTO hc_lancamento (id_usuario, id_conta, id_categoria, data_movimento, descricao, tipo, valor, status, observacao, criado_em, atualizado_em)
+             VALUES (:id_usuario, :id_conta, :id_categoria, :data_movimento, :descricao, :tipo, :valor, :status, :observacao, NOW(), NOW())'
+        );
+
+        $ok = $stmt->execute($this->toArray());
+        if ($ok) {
+            $this->id = (int)$db->lastInsertId();
+        }
+
+        return $ok;
+    }
+
+    private function update(): bool
+    {
+        $db = cDataBase::getConnection();
+        $data = $this->toArray();
+        unset($data['id_usuario']);
+        $data['id'] = $this->id;
+
+        $stmt = $db->prepare(
+            'UPDATE hc_lancamento SET id_conta = :id_conta, id_categoria = :id_categoria, data_movimento = :data_movimento,
+                descricao = :descricao, tipo = :tipo, valor = :valor, status = :status, observacao = :observacao, atualizado_em = NOW()
+             WHERE id = :id'
+        );
+
+        return $stmt->execute($data);
+    }
+
+    public function delete(): bool
+    {
+        if (!$this->id || !$this->idUsuario) {
+            return false;
+        }
+
+        $db = cDataBase::getConnection();
+        $stmt = $db->prepare('DELETE FROM hc_lancamento WHERE id = :id LIMIT 1');
+        return $stmt->execute(['id' => $this->id]);
+    }
+
+    private function toArray(): array
+    {
+        return [
+            'id_usuario' => $this->idUsuario,
+            'id_conta' => $this->idConta,
+            'id_categoria' => $this->idCategoria,
+            'data_movimento' => $this->dataMovimento,
+            'descricao' => $this->descricao,
+            'tipo' => $this->tipo,
+            'valor' => $this->valor,
+            'status' => $this->status,
+            'observacao' => $this->observacao,
+        ];
+    }
+
+    public function listar(int $idUsuario, array $filtros = []): array
+    {
+        $where = ['1 = 1'];
+        $params = [];
+
+        if (!empty($filtros['mes'])) {
+            $where[] = "DATE_FORMAT(l.data_movimento, '%Y-%m') = :mes";
+            $params['mes'] = $filtros['mes'];
+        }
+
+        if (!empty($filtros['id_conta'])) {
+            $where[] = 'l.id_conta = :id_conta';
+            $params['id_conta'] = (int)$filtros['id_conta'];
+        }
+
+        if (in_array($filtros['tipo'] ?? '', ['receita', 'despesa'], true)) {
+            $where[] = 'l.tipo = :tipo';
+            $params['tipo'] = $filtros['tipo'];
+        }
+
+        if (!empty($filtros['busca'])) {
+            $where[] = 'l.descricao LIKE :busca';
+            $params['busca'] = '%' . $filtros['busca'] . '%';
+        }
+
+        $orderBy = [
+            'data' => 'l.data_movimento', 'descricao' => 'l.descricao', 'conta' => 'c.nome', 'categoria' => 'cat.nome', 'status' => 'l.status', 'valor' => 'l.valor',
+        ][$filtros['ordenar'] ?? ''] ?? 'l.data_movimento';
+        $direction = ($filtros['direcao'] ?? '') === 'asc' ? 'ASC' : 'DESC';
+
+        $db = cDataBase::getConnection();
+        $stmt = $db->prepare(
+            'SELECT l.*, c.nome AS conta_nome, b.nome AS banco_nome, cat.nome AS categoria_nome, cat.cor AS categoria_cor
+             FROM hc_lancamento l
+             INNER JOIN hc_conta c ON c.id = l.id_conta
+             INNER JOIN hc_banco b ON b.id = c.id_banco
+             LEFT JOIN hc_categoria cat ON cat.id = l.id_categoria
+             WHERE ' . implode(' AND ', $where) . '
+             ORDER BY ' . $orderBy . ' ' . $direction . ', l.id DESC
+             LIMIT 300'
+        );
+        $stmt->execute($params);
+
+        return $stmt->fetchAll() ?: [];
+    }
+
+    public function ultimos(int $idUsuario, int $limite = 8): array
+    {
+        $db = cDataBase::getConnection();
+        $stmt = $db->prepare(
+            'SELECT l.*, c.nome AS conta_nome
+             FROM hc_lancamento l
+             INNER JOIN hc_conta c ON c.id = l.id_conta
+             WHERE l.status = "ativo"
+             ORDER BY l.data_movimento DESC, l.id DESC
+             LIMIT ' . (int)$limite
+        );
+        $stmt->execute();
+
+        return $stmt->fetchAll() ?: [];
+    }
+
+    public function resumoMes(int $idUsuario, ?string $mes = null): array
+    {
+        $mes = $mes ?: date('Y-m');
+        $db = cDataBase::getConnection();
+        $stmt = $db->prepare(
+            "SELECT
+                COALESCE(SUM(CASE WHEN tipo = 'receita' THEN valor ELSE 0 END), 0) AS receitas,
+                COALESCE(SUM(CASE WHEN tipo = 'despesa' THEN valor ELSE 0 END), 0) AS despesas
+             FROM hc_lancamento
+             WHERE status = 'ativo'
+               AND DATE_FORMAT(data_movimento, '%Y-%m') = :mes"
+        );
+        $stmt->execute(['mes' => $mes]);
+
+        return $stmt->fetch() ?: ['receitas' => 0, 'despesas' => 0];
+    }
+
+    public function getId(): ?int { return $this->id; }
+    public function getIdConta(): ?int { return $this->idConta; }
+    public function getIdCategoria(): ?int { return $this->idCategoria; }
+    public function getDataMovimento(): ?string { return $this->dataMovimento; }
+    public function getDescricao(): ?string { return $this->descricao; }
+    public function getTipo(): string { return $this->tipo; }
+    public function getValor(): float { return $this->valor; }
+    public function getStatus(): string { return $this->status; }
+    public function getObservacao(): ?string { return $this->observacao; }
+
+    public function setIdUsuario(int $idUsuario): void { $this->idUsuario = $idUsuario; }
+    public function setIdConta(int $idConta): void { $this->idConta = $idConta; }
+    public function setIdCategoria(?int $idCategoria): void { $this->idCategoria = $idCategoria ?: null; }
+    public function setDataMovimento(string $dataMovimento): void { $this->dataMovimento = $dataMovimento; }
+    public function setDescricao(string $descricao): void { $this->descricao = trim($descricao); }
+    public function setTipo(string $tipo): void { $this->tipo = in_array($tipo, ['receita', 'despesa'], true) ? $tipo : 'despesa'; }
+    public function setValor(float|string $valor): void { $this->valor = abs((float)str_replace(',', '.', (string)$valor)); }
+    public function setStatus(string $status): void { $this->status = in_array($status, ['ativo', 'pendente', 'estornado'], true) ? $status : 'ativo'; }
+    public function setObservacao(?string $observacao): void { $this->observacao = trim((string)$observacao) ?: null; }
+}

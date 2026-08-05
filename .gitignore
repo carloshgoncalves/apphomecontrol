@@ -1,0 +1,6 @@
+/env.php
+/database/backup-*.sql
+/*.log
+/uploads/*
+!/uploads/.gitkeep
+/migrador/config.php
