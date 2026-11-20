@@ -30,7 +30,9 @@ async function executarAcao(botao, url, mensagem, dados = null) {
 
 if (botaoAtualizar && resultado) {
     botaoAtualizar.addEventListener('click', () => {
-        executarAcao(botaoAtualizar, '../index.php?r=migrador/atualizarFtp.php', 'Iniciando atualizacao FTP...');
+        const dados = new FormData();
+        dados.append('csrf_token', csrfToken.value);
+        executarAcao(botaoAtualizar, '../index.php?r=migrador/atualizarFtp.php', 'Iniciando atualizacao FTP...', dados);
     });
 }
 

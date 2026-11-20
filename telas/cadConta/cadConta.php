@@ -11,7 +11,7 @@ $idUsuario = (int)$_SESSION['user_id'];
 $id = (int)($_GET['id'] ?? 0);
 $conta = new cConta($id ?: null, $idUsuario);
 $bancos = (new cBanco())->listarAtivos($idUsuario);
-$agencias = (new cConta())->listarAgenciasPorBanco();
+$agencias = (new cConta())->listarAgenciasPorBanco($idUsuario);
 $agenciasPorBanco = [];
 foreach ($agencias as $agencia) {
     $agenciasPorBanco[(int)$agencia['id_banco']][] = $agencia['agencia'];
@@ -36,13 +36,14 @@ foreach ($agencias as $agencia) {
     </label>
     <label>Tipo
         <select name="tipo">
-            <?php foreach (['corrente' => 'Corrente', 'poupanca' => 'Poupanca', 'carteira' => 'Carteira', 'investimento' => 'Investimento', 'outro' => 'Outro'] as $value => $label): ?>
+            <?php foreach (['corrente' => 'Corrente', 'poupanca' => 'Poupanca', 'carteira' => 'Carteira', 'investimento' => 'Investimento', 'cartao_credito' => 'Cartao de credito', 'emprestimo' => 'Emprestimo', 'outro' => 'Outro'] as $value => $label): ?>
                 <option value="<?php echo e($value); ?>" <?php echo $conta->getTipo() === $value ? 'selected' : ''; ?>><?php echo e($label); ?></option>
             <?php endforeach; ?>
         </select>
     </label>
     <label>Agencia
-        <input name="agencia" required maxlength="30" list="agencias-do-banco" data-conta-agencia value="<?php echo e($conta->getAgencia()); ?>">
+        <input name="agencia" maxlength="30" list="agencias-do-banco" data-conta-agencia value="<?php echo e($conta->getAgencia()); ?>">
+        <small>Obrigatoria para contas bancarias; opcional para cartoes e emprestimos.</small>
         <datalist id="agencias-do-banco" data-conta-agencias></datalist>
     </label>
     <label>Numero

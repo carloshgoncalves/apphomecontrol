@@ -5,12 +5,16 @@ require_once dirname(__DIR__, 2) . '/php/classes/cBanco.php';
 require_once dirname(__DIR__, 2) . '/php/classes/cConta.php';
 require_once dirname(__DIR__, 2) . '/php/classes/cLayoutsExtrato.php';
 require_once dirname(__DIR__, 2) . '/php/classes/cExtratoImportacao.php';
+require_once dirname(__DIR__, 2) . '/php/classes/cFatura.php';
 
 validateCsrf();
 $idUsuario = (int)$_SESSION['user_id'];
 $idBanco = (int)($_POST['id_banco'] ?? 0);
 $idConta = (int)($_POST['id_conta'] ?? 0);
 $agencia = trim((string)($_POST['agencia'] ?? ''));
+$layoutCodigo = trim((string)($_POST['layout_codigo'] ?? ''));
+$tipoDocumento = ($_POST['tipo_documento'] ?? '') === 'fatura' ? 'fatura' : 'extrato';
+$idFatura = (int)($_POST['id_fatura'] ?? 0);
 $dataExtrato = (string)($_POST['data_extrato'] ?? '');
 $periodo = (string)($_POST['periodo'] ?? '');
 $arquivo = $_FILES['arquivo'] ?? null;
@@ -29,19 +33,25 @@ if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $dataExtrato) || !preg_match('/^\d{4}-\
 }
 
 if (!is_array($arquivo) || ($arquivo['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || ($arquivo['size'] ?? 0) > 10 * 1024 * 1024) {
-    flash('error', 'Envie um arquivo CSV ou XLSX de ate 10 MB.');
+    flash('error', 'Envie um arquivo CSV, XLSX ou OFX de ate 10 MB.');
     redirect($voltar);
 }
 
 $extension = strtolower(pathinfo((string)$arquivo['name'], PATHINFO_EXTENSION));
-if (!in_array($extension, ['csv', 'xlsx'], true)) {
-    flash('error', 'O arquivo deve estar no formato CSV ou XLSX.');
+if (!in_array($extension, ['csv', 'xlsx', 'ofx'], true)) {
+    flash('error', 'O arquivo deve estar no formato CSV, XLSX ou OFX.');
     redirect($voltar);
 }
 
-$layout = cLayoutsExtrato::initByBancoEExtensao($banco->getCodigo(), $extension);
-if (!$layout) {
+$layout = cLayoutsExtrato::initByCodigo($layoutCodigo);
+if (!$layout || !in_array($layout->getCodigoBanco(), [$banco->getCodigo(), '*'], true) || !in_array($extension, $layout->getExtensoes(), true)) {
     flash('error', 'Nao existe layout compativel com este banco e extensao de arquivo.');
+    redirect($voltar);
+}
+
+$fatura = $tipoDocumento === 'fatura' ? new cFatura($idFatura, $idUsuario) : null;
+if ($tipoDocumento === 'fatura' && (!$fatura?->getId() || $fatura->getIdContaCartao() !== $idConta || $conta->getTipo() !== 'cartao_credito' || $layout->getCodigo() !== 'fatura_csv_v01')) {
+    flash('error', 'Selecione uma fatura, uma conta de cartao e o layout de fatura CSV.');
     redirect($voltar);
 }
 
@@ -60,7 +70,8 @@ try {
 
     $items = $layout->importar($target);
     if ($items === []) throw new RuntimeException('Nenhum movimento foi encontrado no arquivo.');
-    $id = (new cExtratoImportacao())->criar($idUsuario, $idBanco, $idConta, $layout->getCodigo(), $dataExtrato, $periodo, basename((string)$arquivo['name']), (string)hash_file('sha256', $target), $items);
+    $id = (new cExtratoImportacao())->criar($idUsuario, $idBanco, $idConta, $layout->getCodigo(), $dataExtrato, $periodo, basename((string)$arquivo['name']), (string)hash_file('sha256', $target), $items, $tipoDocumento, $fatura?->getId());
+    if ($fatura) $fatura->attachImport($id, $idUsuario);
     flash('success', count($items) . ' itens importados para validacao.');
     redirect(appUrl('extratos/itens?id=' . $id));
 } catch (Throwable $e) {

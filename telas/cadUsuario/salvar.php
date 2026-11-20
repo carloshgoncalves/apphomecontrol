@@ -6,6 +6,7 @@ require_once dirname(__DIR__, 2) . '/php/classes/cUsuario.php';
 validateCsrf();
 
 $id = (int)($_POST['id'] ?? 0);
+$nome = trim((string)($_POST['nome'] ?? ''));
 $nomeUsuario = trim((string)($_POST['usuario'] ?? ''));
 $senha = (string)($_POST['senha'] ?? '');
 $usuario = new cUsuario($id ?: null);
@@ -15,8 +16,8 @@ if ($id > 0 && !$usuario->getId()) {
     redirect(appUrl('usuarios'));
 }
 
-if ($nomeUsuario === '') {
-    flash('error', 'Informe o usuario.');
+if ($nome === '' || $nomeUsuario === '') {
+    flash('error', 'Informe o nome e o usuário de acesso.');
     redirect(appUrl('usuarios' . ($id ? '/editar?id=' . $id : '/novo')));
 }
 
@@ -30,12 +31,13 @@ if (!$usuario->usuarioDisponivel($nomeUsuario, $id ?: null)) {
     redirect(appUrl('usuarios' . ($id ? '/editar?id=' . $id : '/novo')));
 }
 
+$usuario->setNome($nome);
 $usuario->setUsuario($nomeUsuario);
 $usuario->setSenha($senha);
 $usuario->save();
 
 if ((int)($_SESSION['user_id'] ?? 0) === (int)$usuario->getId()) {
-    $_SESSION['user_name'] = $usuario->getUsuario();
+    $_SESSION['user_name'] = $usuario->getNome();
 }
 
 flash('success', 'Usuario salvo com acesso total.');

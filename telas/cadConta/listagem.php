@@ -37,6 +37,8 @@ $bancos = (new cBanco())->listarAtivos($idUsuario);
         <option value="poupanca" <?php echo $filtros['tipo'] === 'poupanca' ? 'selected' : ''; ?>>Poupanca</option>
         <option value="carteira" <?php echo $filtros['tipo'] === 'carteira' ? 'selected' : ''; ?>>Carteira</option>
         <option value="investimento" <?php echo $filtros['tipo'] === 'investimento' ? 'selected' : ''; ?>>Investimento</option>
+        <option value="cartao_credito" <?php echo $filtros['tipo'] === 'cartao_credito' ? 'selected' : ''; ?>>Cartao de credito</option>
+        <option value="emprestimo" <?php echo $filtros['tipo'] === 'emprestimo' ? 'selected' : ''; ?>>Emprestimo</option>
         <option value="outro" <?php echo $filtros['tipo'] === 'outro' ? 'selected' : ''; ?>>Outro</option>
     </select>
     <select name="ativo">

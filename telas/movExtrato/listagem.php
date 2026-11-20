@@ -6,12 +6,14 @@ require_once dirname(__DIR__, 2) . '/php/classes/cExtratoImportacao.php';
 require_once dirname(__DIR__, 2) . '/php/classes/cLayoutsExtrato.php';
 require_once dirname(__DIR__, 2) . '/php/classes/cBanco.php';
 require_once dirname(__DIR__, 2) . '/php/classes/cConta.php';
+require_once dirname(__DIR__, 2) . '/php/classes/cFatura.php';
 require_once dirname(__DIR__, 2) . '/html/head.php';
 require_once dirname(__DIR__, 2) . '/html/menu.php';
 
 $idUsuario = (int)$_SESSION['user_id'];
 $bancos = (new cBanco())->listarAtivos($idUsuario);
 $contas = (new cConta())->listarAtivas($idUsuario);
+$faturas = (new cFatura())->listar($idUsuario, true);
 $lotes = (new cExtratoImportacao())->listar($idUsuario, ['ordenar' => $_GET['ordenar'] ?? '', 'direcao' => $_GET['direcao'] ?? '']);
 $layoutsPorBanco = [];
 foreach ($bancos as $banco) {
@@ -21,6 +23,7 @@ $contasParaImportacao = array_map(fn(array $conta): array => [
     'id' => (int)$conta['id'],
     'id_banco' => (int)$conta['id_banco'],
     'nome' => $conta['nome'],
+    'tipo' => $conta['tipo'],
     'agencia' => (string)($conta['agencia'] ?? ''),
 ], $contas);
 ?>
@@ -40,24 +43,38 @@ $contasParaImportacao = array_map(fn(array $conta): array => [
                 <option value="">Selecione o banco</option>
             </select>
         </label>
-        <label>Conta corrente
+        <label>Conta
             <select name="id_conta" required data-extrato-conta disabled>
                 <option value="">Selecione a agencia</option>
             </select>
         </label>
         <label>Layout
-            <select name="layout_codigo" data-extrato-layout disabled>
+            <select name="layout_codigo" required data-extrato-layout disabled>
                 <option value="">Selecione o banco</option>
             </select>
         </label>
-        <label>Data do extrato
+        <label>Tipo do documento
+            <select name="tipo_documento" data-extrato-tipo-documento>
+                <option value="extrato">Extrato bancario</option>
+                <option value="fatura">Fatura de cartao</option>
+            </select>
+        </label>
+        <label data-extrato-fatura-wrapper hidden>Fatura
+            <select name="id_fatura" data-extrato-fatura disabled>
+                <option value="">Nao se aplica</option>
+                <?php foreach ($faturas as $fatura): ?>
+                    <option value="<?php echo (int)$fatura['id']; ?>" data-conta="<?php echo (int)$fatura['id_conta_cartao']; ?>"><?php echo e($fatura['conta_nome'] . ' - ' . $fatura['competencia']); ?></option>
+                <?php endforeach; ?>
+            </select>
+        </label>
+        <label>Data do documento
             <input type="date" name="data_extrato" required value="<?php echo date('Y-m-d'); ?>">
         </label>
         <label>Periodo de referencia
             <input type="month" name="periodo" required value="<?php echo date('Y-m'); ?>">
         </label>
-        <label>Arquivo do extrato
-            <input type="file" name="arquivo" required data-extrato-arquivo accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+        <label>Arquivo do documento
+            <input type="file" name="arquivo" required data-extrato-arquivo accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.ofx,application/x-ofx">
         </label>
         <div class="actions full"><button class="primary">Importar para validacao</button></div>
     </form>
@@ -76,7 +93,7 @@ $contasParaImportacao = array_map(fn(array $conta): array => [
                 <tr>
                     <td>#<?php echo (int)$lote['id']; ?><br><small><?php echo date_br($lote['data_extrato']); ?></small></td>
                     <td><?php echo e($lote['periodo']); ?></td>
-                    <td><?php echo e($lote['banco_nome']); ?><br><small><?php echo e($lote['conta_nome']); ?></small></td>
+                    <td><?php echo e($lote['banco_nome']); ?><br><small><?php echo e($lote['conta_nome']); ?> | <?php echo e($lote['usuario_nome']); ?></small></td>
                     <td><?php echo e($lote['layout_codigo']); ?></td>
                     <td><?php echo (int)$lote['total_itens']; ?></td>
                     <td><?php echo e($status); ?></td>
@@ -118,7 +135,7 @@ $contasParaImportacao = array_map(fn(array $conta): array => [
             <label>Agencia
                 <select name="agencia" required data-lote-agencia data-current-agencia="<?php echo e((string)$lote['conta_agencia']); ?>"></select>
             </label>
-            <label>Conta corrente
+            <label>Conta
                 <select name="id_conta" required data-lote-conta data-current-conta="<?php echo (int)$lote['id_conta']; ?>"></select>
             </label>
             <label>Data do extrato

@@ -15,11 +15,12 @@ $lista = $model->listar(['ordenar' => $_GET['ordenar'] ?? '', 'direcao' => $_GET
 <section class="panel">
     <table>
         <thead>
-            <tr><th><?php echo sortHeader('usuarios', 'usuario', 'Usuario'); ?></th><th><?php echo sortHeader('usuarios', 'criado_em', 'Criado em'); ?></th><th class="right">Acoes</th></tr>
+            <tr><th><?php echo sortHeader('usuarios', 'nome', 'Nome'); ?></th><th><?php echo sortHeader('usuarios', 'usuario', 'Usuário de acesso'); ?></th><th><?php echo sortHeader('usuarios', 'criado_em', 'Criado em'); ?></th><th class="right">Ações</th></tr>
         </thead>
         <tbody>
             <?php foreach ($lista as $item): ?>
                 <tr>
+                    <td><?php echo e($item['nome']); ?></td>
                     <td><?php echo e($item['usuario']); ?></td>
                     <td><?php echo date_br($item['criado_em']); ?></td>
                     <td class="right">

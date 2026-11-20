@@ -142,6 +142,12 @@ a:hover { text-decoration: underline; }
     gap: 18px;
 }
 
+.dashboard-tarefas { margin-bottom: 18px; }
+.dashboard-tarefas h2 { margin: 0 0 12px; font-size: 18px; }
+.dashboard-tarefas-lista { border-top: 1px solid var(--line); }
+.dashboard-tarefas-lista > div { padding: 10px 2px; border-bottom: 1px solid var(--line); }
+.dashboard-tarefa-vazia { color: var(--muted); }
+
 .actions,
 .filters {
     display: flex;
@@ -180,6 +186,69 @@ tr:nth-child(even) td { background: #fafbfc; }
 .totalizadores-lista dt { color: var(--muted); font-size: 13px; }
 .totalizadores-lista dd { margin: 4px 0 0; font-weight: 700; }
 .extrato-filtros { display: grid; grid-template-columns: repeat(2, minmax(180px, 240px)); }
+
+.balancete-filtros { display: grid; grid-template-columns: repeat(3, minmax(180px, 240px)) auto; }
+.balancete-secao { margin-top: 14px; }
+.balancete-secao h2 { margin: 0 0 12px; font-size: 18px; }
+.balancete-total td { border-top: 2px solid var(--line); font-weight: 700; }
+.empty-state { padding: 24px; color: var(--muted); text-align: center; }
+
+.projeto-filtros { display: grid; grid-template-columns: minmax(220px, 2fr) minmax(180px, 1fr) auto auto; }
+.projeto-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+.projeto-card { display: flex; flex-direction: column; min-height: 260px; }
+.projeto-card-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.projeto-card-badges { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.projeto-card h2 { margin: 18px 0; font-size: 20px; overflow-wrap: anywhere; }
+.projeto-card footer { margin-top: auto; padding-top: 18px; }
+.projeto-prioridade { display: inline-grid; place-items: center; min-width: 38px; min-height: 32px; padding: 4px 8px; border-radius: 999px; background: #edf5f3; color: var(--primary-dark); font-weight: 700; }
+.projeto-tipo { padding: 6px 9px; border-radius: 999px; font-size: 13px; font-weight: 700; }
+.projeto-tipo-projeto { border-top: 4px solid #28786b; }
+.projeto-tipo-tarefa { border-top: 4px solid #3b82a0; }
+.projeto-tipo-subtarefa { border-top: 4px solid #6d5cae; }
+.tipo-projeto { background: #e7f5f0; color: #1f5f56; }
+.tipo-tarefa { background: #e7f1f7; color: #28627d; }
+.tipo-subtarefa { background: #efebfa; color: #59458f; }
+.projeto-situacao { padding: 6px 9px; border-radius: 999px; background: #eef1f4; color: var(--muted); font-size: 13px; font-weight: 700; }
+.situacao-em_andamento { background: #e7f5f0; color: var(--success); }
+.situacao-planejar { background: #eef2ff; color: #4f46a5; }
+.situacao-orcamento { background: #fff4e5; color: #9a5b08; }
+.situacao-concluida { background: #e7f5f0; color: var(--success); }
+.projeto-concluido { opacity: .78; }
+.projeto-detalhes { display: grid; gap: 10px; margin: 0; }
+.projeto-detalhes div { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.projeto-detalhes dt { color: var(--muted); }
+.projeto-detalhes dd { margin: 0; text-align: right; font-weight: 700; }
+.projeto-form small { color: var(--muted); font-weight: 400; }
+.project-resources { max-width: 860px; margin-top: 18px; }
+.project-tabs { display: flex; gap: 4px; margin: -18px -18px 18px; padding: 10px 18px 0; border-bottom: 1px solid var(--line); }
+.project-tab { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: transparent; color: var(--muted); font-weight: 700; }
+.project-tab.is-active { border-bottom-color: var(--primary); color: var(--primary-dark); }
+.project-tab-panel[hidden] { display: none; }
+.attachment-upload { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 12px; }
+.attachment-upload small { color: var(--muted); font-weight: 400; }
+.attachment-grid { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 22px; }
+.attachment-item { position: relative; }
+.attachment-icon { display: grid; place-items: center; width: 72px; height: 72px; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: #fafbfc; font-size: 34px; line-height: 1; }
+.attachment-icon:hover { border-color: var(--primary); background: #edf5f3; text-decoration: none; }
+.attachment-delete { position: absolute; top: -7px; right: -7px; margin: 0; }
+.attachment-delete button { width: 24px; min-height: 24px; padding: 0; border-color: var(--danger); border-radius: 999px; color: var(--danger); line-height: 1; }
+.attachment-dialog { width: min(980px, calc(100% - 28px)); max-height: calc(100vh - 28px); padding: 18px; border: 1px solid var(--line); border-radius: 10px; color: var(--text); }
+.attachment-dialog::backdrop { background: rgba(31, 41, 51, .6); }
+.attachment-dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.attachment-dialog-header strong { overflow-wrap: anywhere; }
+.attachment-dialog-header button { width: 36px; min-height: 36px; padding: 0; font-size: 24px; }
+.attachment-preview { display: grid; place-items: center; min-height: 280px; height: min(68vh, 720px); overflow: auto; background: #eef1f4; border-radius: 8px; }
+.attachment-preview iframe { width: 100%; height: 100%; border: 0; }
+.attachment-preview img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; }
+.attachment-dialog .actions { justify-content: flex-end; margin: 14px 0 0; }
+.subproject-add-form { display: grid; grid-template-columns: minmax(0, 2fr) minmax(180px, 1fr) auto; align-items: end; gap: 12px; margin-bottom: 20px; }
+.subproject-list { display: grid; gap: 10px; }
+.subproject-item { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
+.subproject-item > div { display: grid; gap: 5px; }
+.subproject-item > div > a { font-weight: 700; }
+.subproject-item small { color: var(--muted); }
+.subproject-status-form { display: flex; align-items: center; gap: 8px; }
+.subproject-status-form select { min-width: 140px; }
 
 .form {
     display: grid;
@@ -302,4 +371,8 @@ button:hover {
     .grid, .split, .form { grid-template-columns: 1fr; }
     .totalizadores-lista { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .extrato-filtros { grid-template-columns: 1fr; }
+    .balancete-filtros { grid-template-columns: 1fr; }
+    .projeto-filtros { grid-template-columns: 1fr; }
+    .attachment-upload, .subproject-add-form, .subproject-item { grid-template-columns: 1fr; }
+    .subproject-status-form { align-items: stretch; flex-direction: column; }
 }

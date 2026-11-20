@@ -29,10 +29,20 @@ if ($id > 0 && !$lancamento->getId()) {
     redirect(appUrl('lancamentos'));
 }
 
+if ($lancamento->getIdOperacao() !== null) {
+    flash('error', 'Lancamentos vinculados devem ser alterados pela operacao financeira.');
+    redirect(appUrl('operacoes'));
+}
+
 $lancamento->setIdUsuario($idUsuario);
 $lancamento->setIdConta($idConta);
 $lancamento->setIdCategoria($idCategoria);
-$lancamento->setDataMovimento($_POST['data_movimento'] ?? date('Y-m-d'));
+try {
+    $lancamento->setDataMovimento($_POST['data_movimento'] ?? date('Y-m-d H:i:s'));
+} catch (InvalidArgumentException $e) {
+    flash('error', $e->getMessage());
+    redirect(appUrl('lancamentos' . ($id ? '/editar?id=' . $id : '/novo')));
+}
 $lancamento->setDescricao($_POST['descricao'] ?? '');
 $lancamento->setTipo($_POST['tipo'] ?? 'despesa');
 $lancamento->setValor($_POST['valor'] ?? 0);

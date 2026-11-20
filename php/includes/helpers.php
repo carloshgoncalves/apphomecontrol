@@ -20,6 +20,16 @@ function date_br(?string $date): string
     return $time ? date('d/m/Y', $time) : '';
 }
 
+function datetime_br(?string $date): string
+{
+    if (empty($date)) {
+        return '';
+    }
+
+    $time = strtotime($date);
+    return $time ? date('d/m/Y H:i:s', $time) : '';
+}
+
 function redirect(string $path): never
 {
     header('Location: ' . $path);

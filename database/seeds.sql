@@ -1,11 +1,12 @@
-INSERT INTO hc_usuario (usuario, senha, criado_em, atualizado_em)
+INSERT INTO hc_usuario (nome, usuario, senha, criado_em, atualizado_em)
 VALUES (
+  'Administrador',
   'administrador',
   '$2y$10$S4pkR.zZO8B.fd3VCbr5ku99qzZi8fiMe51TrZrnYpDGtLYlBaZjG',
   NOW(),
   NOW()
 )
-ON DUPLICATE KEY UPDATE senha = VALUES(senha), atualizado_em = NOW();
+ON DUPLICATE KEY UPDATE nome = VALUES(nome), senha = VALUES(senha), atualizado_em = NOW();
 
 SET @id_usuario := (SELECT id FROM hc_usuario WHERE usuario = 'administrador' LIMIT 1);
 

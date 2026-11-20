@@ -7,18 +7,35 @@ document.addEventListener('DOMContentLoaded', () => {
     const conta = form.querySelector('[data-extrato-conta]');
     const layout = form.querySelector('[data-extrato-layout]');
     const arquivo = form.querySelector('[data-extrato-arquivo]');
+    const tipoDocumento = form.querySelector('[data-extrato-tipo-documento]');
+    const faturaWrapper = form.querySelector('[data-extrato-fatura-wrapper]');
+    const fatura = form.querySelector('[data-extrato-fatura]');
     const contas = window.extratoContas || [];
+    const isFatura = () => tipoDocumento?.value === 'fatura';
+    const layoutsDisponiveis = () => (window.extratoLayouts[banco.value] || []).filter((item) => isFatura() ? item.codigo === 'fatura_csv_v01' : item.codigo !== 'fatura_csv_v01');
+    const atualizarFaturas = () => {
+        if (!fatura) return;
+        const contaId = conta.value;
+        let primeira = '';
+        [...fatura.options].forEach((option) => {
+            if (!option.value) return;
+            option.hidden = option.dataset.conta !== contaId;
+            option.disabled = option.hidden;
+            if (!option.hidden && !primeira) primeira = option.value;
+        });
+        if (!fatura.value || fatura.selectedOptions[0]?.hidden) fatura.value = primeira;
+    };
     const selecionarLayoutPorArquivo = () => {
         const arquivoSelecionado = arquivo?.files?.[0];
         const extensao = arquivoSelecionado?.name.split('.').pop()?.toLowerCase();
-        const layouts = window.extratoLayouts[banco.value] || [];
+        const layouts = layoutsDisponiveis();
         const layoutCompativel = layouts.find(item => item.extensoes.includes(extensao));
 
         layout.value = layoutCompativel?.codigo || '';
     };
     const preencherContas = () => {
         const agenciaSelecionada = agencia.value === '__sem_agencia__' ? '' : agencia.value;
-        const contasDaAgencia = contas.filter(item => item.id_banco === Number(banco.value) && item.agencia === agenciaSelecionada);
+        const contasDaAgencia = contas.filter(item => item.id_banco === Number(banco.value) && item.agencia === agenciaSelecionada && (!isFatura() || item.tipo === 'cartao_credito'));
         conta.innerHTML = '<option value="">Selecione a conta</option>';
         conta.disabled = !banco.value || !agencia.value;
         contasDaAgencia.forEach(item => {
@@ -30,9 +47,10 @@ document.addEventListener('DOMContentLoaded', () => {
         if (contasDaAgencia.length === 1) {
             conta.value = String(contasDaAgencia[0].id);
         }
+        atualizarFaturas();
     };
     const preencherAgencias = () => {
-        const agencias = [...new Set(contas.filter(item => item.id_banco === Number(banco.value)).map(item => item.agencia))];
+        const agencias = [...new Set(contas.filter(item => item.id_banco === Number(banco.value) && (!isFatura() || item.tipo === 'cartao_credito')).map(item => item.agencia))];
         agencia.innerHTML = '<option value="">Selecione a agencia</option>';
         agencia.disabled = !banco.value || agencias.length === 0;
         agencias.forEach(item => {
@@ -42,7 +60,7 @@ document.addEventListener('DOMContentLoaded', () => {
             agencia.append(option);
         });
         if (agencias.length === 1) {
-            agencia.value = agencias[0];
+            agencia.value = agencias[0] || '__sem_agencia__';
         }
         preencherContas();
     };
@@ -50,13 +68,13 @@ document.addEventListener('DOMContentLoaded', () => {
         const bancoId = banco.value;
         layout.disabled = !bancoId;
         layout.innerHTML = '<option value="">Selecione o layout</option>';
-        (window.extratoLayouts[bancoId] || []).forEach(item => {
+        layoutsDisponiveis().forEach(item => {
             const option = document.createElement('option');
             option.value = item.codigo;
             option.textContent = item.nome;
             layout.append(option);
         });
-        if (!(window.extratoLayouts[bancoId] || []).length) {
+        if (!layoutsDisponiveis().length) {
             layout.innerHTML = '<option value="">Nenhum layout disponivel</option>';
             layout.disabled = true;
         }
@@ -65,10 +83,19 @@ document.addEventListener('DOMContentLoaded', () => {
     };
     banco.addEventListener('change', atualizar);
     agencia.addEventListener('change', preencherContas);
+    conta.addEventListener('change', atualizarFaturas);
     arquivo.addEventListener('change', selecionarLayoutPorArquivo);
+    tipoDocumento?.addEventListener('change', () => {
+        const faturaAtiva = isFatura();
+        faturaWrapper.hidden = !faturaAtiva;
+        fatura.disabled = !faturaAtiva;
+        fatura.required = faturaAtiva;
+        atualizar();
+    });
     form.addEventListener('submit', () => {
         if (agencia.value === '__sem_agencia__') agencia.value = '';
     });
+    if (tipoDocumento) tipoDocumento.dispatchEvent(new Event('change'));
 
     document.querySelectorAll('[data-lote-dialog-open]').forEach((button) => {
         button.addEventListener('click', () => {
@@ -82,7 +109,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const loteConta = form.querySelector('[data-lote-conta]');
 
         const preencherContasLote = () => {
-            const contasDaAgencia = contas.filter((item) => item.id_banco === Number(loteBanco.value) && item.agencia === loteAgencia.value);
+            const agenciaSelecionada = loteAgencia.value === '__sem_agencia__' ? '' : loteAgencia.value;
+            const contasDaAgencia = contas.filter((item) => item.id_banco === Number(loteBanco.value) && item.agencia === agenciaSelecionada);
             loteConta.innerHTML = '';
             contasDaAgencia.forEach((item) => {
                 const option = document.createElement('option');
@@ -104,16 +132,16 @@ document.addEventListener('DOMContentLoaded', () => {
             loteAgencia.innerHTML = '';
             agencias.forEach((item) => {
                 const option = document.createElement('option');
-                option.value = item;
-                option.textContent = item;
+                option.value = item || '__sem_agencia__';
+                option.textContent = item || 'Sem agencia cadastrada';
                 loteAgencia.append(option);
             });
 
             const agenciaAtual = loteAgencia.dataset.currentAgencia;
             if (agencias.includes(agenciaAtual)) {
-                loteAgencia.value = agenciaAtual;
+                loteAgencia.value = agenciaAtual || '__sem_agencia__';
             } else if (agencias.length === 1) {
-                loteAgencia.value = agencias[0];
+                loteAgencia.value = agencias[0] || '__sem_agencia__';
             }
             preencherContasLote();
         };
@@ -126,6 +154,9 @@ document.addEventListener('DOMContentLoaded', () => {
         loteAgencia.addEventListener('change', () => {
             loteConta.dataset.currentConta = '';
             preencherContasLote();
+        });
+        form.addEventListener('submit', () => {
+            if (loteAgencia.value === '__sem_agencia__') loteAgencia.value = '';
         });
         preencherAgenciasLote();
     });

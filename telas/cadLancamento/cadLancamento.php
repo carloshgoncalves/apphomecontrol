@@ -13,6 +13,8 @@ $id = (int)($_GET['id'] ?? 0);
 $lancamento = new cLancamento($id ?: null, $idUsuario);
 $contas = (new cConta())->listarAtivas($idUsuario);
 $categorias = (new cCategoria())->listarAtivas($idUsuario);
+$dataMovimento = $lancamento->getDataMovimento();
+$dataMovimentoInput = $dataMovimento ? date('Y-m-d\TH:i:s', strtotime($dataMovimento)) : date('Y-m-d\TH:i:s');
 ?>
 <form method="post" action="<?php echo appUrl('lancamentos/salvar'); ?>" class="panel form">
     <?php echo csrfField(); ?>
@@ -43,8 +45,8 @@ $categorias = (new cCategoria())->listarAtivas($idUsuario);
             <?php endforeach; ?>
         </select>
     </label>
-    <label>Data
-        <input type="date" name="data_movimento" required value="<?php echo e($lancamento->getDataMovimento() ?? date('Y-m-d')); ?>">
+    <label>Data e hora
+        <input type="datetime-local" name="data_movimento" step="1" required value="<?php echo e($dataMovimentoInput); ?>">
     </label>
     <label class="full">Descricao
         <input name="descricao" required maxlength="255" value="<?php echo e($lancamento->getDescricao()); ?>">

@@ -45,12 +45,12 @@ $contas = (new cConta())->listarAtivas($idUsuario);
 <section class="panel">
     <table>
         <thead>
-            <tr><th><?php echo sortHeader('lancamentos', 'data', 'Data'); ?></th><th><?php echo sortHeader('lancamentos', 'descricao', 'Descricao'); ?></th><th><?php echo sortHeader('lancamentos', 'conta', 'Conta'); ?></th><th><?php echo sortHeader('lancamentos', 'categoria', 'Categoria'); ?></th><th><?php echo sortHeader('lancamentos', 'status', 'Status'); ?></th><th class="right"><?php echo sortHeader('lancamentos', 'valor', 'Valor'); ?></th><th class="right">Acoes</th></tr>
+            <tr><th><?php echo sortHeader('lancamentos', 'data', 'Data e hora'); ?></th><th><?php echo sortHeader('lancamentos', 'descricao', 'Descricao'); ?></th><th><?php echo sortHeader('lancamentos', 'conta', 'Conta'); ?></th><th><?php echo sortHeader('lancamentos', 'categoria', 'Categoria'); ?></th><th><?php echo sortHeader('lancamentos', 'status', 'Status'); ?></th><th class="right"><?php echo sortHeader('lancamentos', 'valor', 'Valor'); ?></th><th class="right">Acoes</th></tr>
         </thead>
         <tbody>
             <?php foreach ($lista as $item): ?>
                 <tr>
-                    <td><?php echo date_br($item['data_movimento']); ?></td>
+                    <td><?php echo datetime_br($item['data_movimento']); ?></td>
                     <td><?php echo e($item['descricao']); ?></td>
                     <td><?php echo e($item['conta_nome']); ?></td>
                     <td><?php echo e($item['categoria_nome']); ?></td>

@@ -1,6 +1,6 @@
 <?php
 
-require_once dirname(__DIR__) . '/php/includes/verificarSessao.php';
+require_once dirname(__DIR__) . '/php/includes/bootstrap.php';
 
 $configPath = __DIR__ . '/config.php';
 $configExiste = is_file($configPath);
