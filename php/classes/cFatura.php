@@ -22,8 +22,8 @@ class cFatura
     public function initById(int $id, ?int $idUsuario = null): void
     {
         $db = cDataBase::getConnection();
-        $stmt = $db->prepare('SELECT * FROM hc_fatura WHERE id = :id AND id_usuario = :id_usuario LIMIT 1');
-        $stmt->execute(['id' => $id, 'id_usuario' => $idUsuario]);
+        $stmt = $db->prepare('SELECT * FROM hc_fatura WHERE id = :id LIMIT 1');
+        $stmt->execute(['id' => $id]);
         if ($row = $stmt->fetch()) {
             $this->id = (int)$row['id'];
             $this->idUsuario = (int)$row['id_usuario'];
@@ -54,9 +54,10 @@ class cFatura
         if (!$this->id) return false;
         $this->validateCardAccount();
         $data = $this->toArray();
+        unset($data['id_usuario']);
         $data['id'] = $this->id;
         $db = cDataBase::getConnection();
-        $stmt = $db->prepare('UPDATE hc_fatura SET id_conta_cartao = :id_conta_cartao, id_importacao = :id_importacao, competencia = :competencia, data_fechamento = :data_fechamento, data_vencimento = :data_vencimento, valor_total = :valor_total, status = :status, atualizado_em = NOW() WHERE id = :id AND id_usuario = :id_usuario');
+        $stmt = $db->prepare('UPDATE hc_fatura SET id_conta_cartao = :id_conta_cartao, id_importacao = :id_importacao, competencia = :competencia, data_fechamento = :data_fechamento, data_vencimento = :data_vencimento, valor_total = :valor_total, status = :status, atualizado_em = NOW() WHERE id = :id');
         return $stmt->execute($data);
     }
 
@@ -64,8 +65,8 @@ class cFatura
     {
         if (!$this->id || !$this->idUsuario || $this->status === 'paga') return false;
         $db = cDataBase::getConnection();
-        $stmt = $db->prepare('DELETE FROM hc_fatura WHERE id = :id AND id_usuario = :id_usuario');
-        $stmt->execute(['id' => $this->id, 'id_usuario' => $this->idUsuario]);
+        $stmt = $db->prepare('DELETE FROM hc_fatura WHERE id = :id');
+        $stmt->execute(['id' => $this->id]);
         return $stmt->rowCount() === 1;
     }
 
@@ -77,30 +78,30 @@ class cFatura
     private function validateCardAccount(): void
     {
         $db = cDataBase::getConnection();
-        $stmt = $db->prepare('SELECT COUNT(*) FROM hc_conta WHERE id = :id AND id_usuario = :id_usuario AND tipo = "cartao_credito"');
-        $stmt->execute(['id' => $this->idContaCartao, 'id_usuario' => $this->idUsuario]);
+        $stmt = $db->prepare('SELECT COUNT(*) FROM hc_conta WHERE id = :id AND tipo = "cartao_credito"');
+        $stmt->execute(['id' => $this->idContaCartao]);
         if ((int)$stmt->fetchColumn() !== 1) throw new RuntimeException('A fatura exige uma conta do tipo cartao de credito.');
     }
 
     public function listar(int $idUsuario, bool $somenteAbertas = false): array
     {
         $db = cDataBase::getConnection();
-        $sql = 'SELECT f.*, c.nome AS conta_nome, COALESCE(SUM(fp.valor), 0) AS valor_pago FROM hc_fatura f INNER JOIN hc_conta c ON c.id = f.id_conta_cartao LEFT JOIN hc_fatura_pagamento fp ON fp.id_fatura = f.id WHERE f.id_usuario = :id_usuario';
+        $sql = 'SELECT f.*, c.nome AS conta_nome, COALESCE(SUM(fp.valor), 0) AS valor_pago FROM hc_fatura f INNER JOIN hc_conta c ON c.id = f.id_conta_cartao LEFT JOIN hc_fatura_pagamento fp ON fp.id_fatura = f.id WHERE 1 = 1';
         if ($somenteAbertas) $sql .= ' AND f.status IN ("aberta", "fechada")';
         $sql .= ' GROUP BY f.id ORDER BY f.competencia DESC, f.data_vencimento DESC';
         $stmt = $db->prepare($sql);
-        $stmt->execute(['id_usuario' => $idUsuario]);
+        $stmt->execute();
         return $stmt->fetchAll() ?: [];
     }
 
     public function attachImport(int $idImportacao, int $idUsuario): bool
     {
-        if (!$this->id || $this->idUsuario !== $idUsuario) return false;
+        if (!$this->id) return false;
         $db = cDataBase::getConnection();
         $db->beginTransaction();
         try {
-            $stmt = $db->prepare('UPDATE hc_fatura SET id_importacao = :id_importacao, atualizado_em = NOW() WHERE id = :id AND id_usuario = :id_usuario');
-            $stmt->execute(['id_importacao' => $idImportacao, 'id' => $this->id, 'id_usuario' => $idUsuario]);
+            $stmt = $db->prepare('UPDATE hc_fatura SET id_importacao = :id_importacao, atualizado_em = NOW() WHERE id = :id');
+            $stmt->execute(['id_importacao' => $idImportacao, 'id' => $this->id]);
             $db->prepare('UPDATE hc_extrato_item SET id_fatura = :id_fatura WHERE id_importacao = :id_importacao')->execute(['id_fatura' => $this->id, 'id_importacao' => $idImportacao]);
             $db->commit();
             return true;

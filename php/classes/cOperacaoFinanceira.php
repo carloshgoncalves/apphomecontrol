@@ -23,8 +23,8 @@ class cOperacaoFinanceira
     public function initById(int $id, ?int $idUsuario = null): void
     {
         $db = cDataBase::getConnection();
-        $stmt = $db->prepare('SELECT * FROM hc_operacao_financeira WHERE id = :id AND id_usuario = :id_usuario LIMIT 1');
-        $stmt->execute(['id' => $id, 'id_usuario' => $idUsuario]);
+        $stmt = $db->prepare('SELECT * FROM hc_operacao_financeira WHERE id = :id LIMIT 1');
+        $stmt->execute(['id' => $id]);
         if ($row = $stmt->fetch()) {
             $this->id = (int)$row['id'];
             $this->idUsuario = (int)$row['id_usuario'];
@@ -59,13 +59,14 @@ class cOperacaoFinanceira
     {
         if (!$this->id || !$this->idUsuario) return false;
         $data = $this->toArray();
+        unset($data['id_usuario']);
         $data['id'] = $this->id;
         $db = cDataBase::getConnection();
         $stmt = $db->prepare(
             'UPDATE hc_operacao_financeira
              SET natureza = :natureza, descricao = :descricao, data_operacao = :data_operacao,
                  id_operacao_origem = :id_operacao_origem, status = :status, atualizado_em = NOW()
-             WHERE id = :id AND id_usuario = :id_usuario'
+             WHERE id = :id'
         );
         return $stmt->execute($data);
     }
@@ -76,10 +77,10 @@ class cOperacaoFinanceira
         $db = cDataBase::getConnection();
         $stmt = $db->prepare(
             'DELETE o FROM hc_operacao_financeira o
-             WHERE o.id = :id AND o.id_usuario = :id_usuario
+             WHERE o.id = :id
                AND NOT EXISTS (SELECT 1 FROM hc_lancamento l WHERE l.id_operacao = o.id)'
         );
-        $stmt->execute(['id' => $this->id, 'id_usuario' => $this->idUsuario]);
+        $stmt->execute(['id' => $this->id]);
         return $stmt->rowCount() === 1;
     }
 
@@ -105,12 +106,11 @@ class cOperacaoFinanceira
              FROM hc_operacao_financeira o
              LEFT JOIN hc_lancamento l ON l.id_operacao = o.id
              LEFT JOIN hc_conta c ON c.id = l.id_conta
-             WHERE o.id_usuario = :id_usuario
              GROUP BY o.id
              ORDER BY o.data_operacao DESC, o.id DESC
              LIMIT 300'
         );
-        $stmt->execute(['id_usuario' => $idUsuario]);
+        $stmt->execute();
         return $stmt->fetchAll() ?: [];
     }
 
@@ -122,17 +122,16 @@ class cOperacaoFinanceira
                     cd.nome AS conta_debito, r.id AS id_credito, r.data_movimento AS data_credito,
                     r.descricao AS descricao_credito, cr.nome AS conta_credito, d.valor
              FROM hc_lancamento d
-             INNER JOIN hc_lancamento r ON r.id_usuario = d.id_usuario
-                AND r.tipo = "receita" AND r.status = "ativo" AND r.id_operacao IS NULL
+             INNER JOIN hc_lancamento r ON r.tipo = "receita" AND r.status = "ativo" AND r.id_operacao IS NULL
                 AND r.valor = d.valor AND r.id_conta <> d.id_conta
                 AND ABS(TIMESTAMPDIFF(HOUR, d.data_movimento, r.data_movimento)) <= 72
              INNER JOIN hc_conta cd ON cd.id = d.id_conta
              INNER JOIN hc_conta cr ON cr.id = r.id_conta
-             WHERE d.id_usuario = :id_usuario AND d.tipo = "despesa" AND d.status = "ativo" AND d.id_operacao IS NULL
+             WHERE d.tipo = "despesa" AND d.status = "ativo" AND d.id_operacao IS NULL
              ORDER BY GREATEST(d.data_movimento, r.data_movimento) DESC
              LIMIT 50'
         );
-        $stmt->execute(['id_usuario' => $idUsuario]);
+        $stmt->execute();
         return $stmt->fetchAll() ?: [];
     }
 
@@ -143,10 +142,10 @@ class cOperacaoFinanceira
             'SELECT l.id, l.data_movimento, l.descricao, l.tipo, l.valor, c.nome AS conta_nome
              FROM hc_lancamento l
              INNER JOIN hc_conta c ON c.id = l.id_conta
-             WHERE l.id_usuario = :id_usuario AND l.status = "ativo" AND l.id_operacao IS NULL
+             WHERE l.status = "ativo" AND l.id_operacao IS NULL
              ORDER BY l.data_movimento DESC, l.id DESC LIMIT 300'
         );
-        $stmt->execute(['id_usuario' => $idUsuario]);
+        $stmt->execute();
         return $stmt->fetchAll() ?: [];
     }
 
@@ -234,8 +233,8 @@ class cOperacaoFinanceira
     public function getMovementIds(int $idOperacao, int $idUsuario): array
     {
         $db = cDataBase::getConnection();
-        $stmt = $db->prepare('SELECT id FROM hc_lancamento WHERE id_operacao = :id_operacao AND id_usuario = :id_usuario ORDER BY id');
-        $stmt->execute(['id_operacao' => $idOperacao, 'id_usuario' => $idUsuario]);
+        $stmt = $db->prepare('SELECT id FROM hc_lancamento WHERE id_operacao = :id_operacao ORDER BY id');
+        $stmt->execute(['id_operacao' => $idOperacao]);
         return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
     }
 
@@ -245,8 +244,8 @@ class cOperacaoFinanceira
         if (($contas[$idContaCartao]['tipo'] ?? '') !== 'cartao_credito') throw new RuntimeException('Selecione uma conta do tipo cartao de credito.');
         if ($idFatura) {
             $db = cDataBase::getConnection();
-            $stmt = $db->prepare('SELECT COUNT(*) FROM hc_fatura WHERE id = :id AND id_usuario = :id_usuario AND id_conta_cartao = :id_conta AND status IN ("aberta", "fechada")');
-            $stmt->execute(['id' => $idFatura, 'id_usuario' => $idUsuario, 'id_conta' => $idContaCartao]);
+            $stmt = $db->prepare('SELECT COUNT(*) FROM hc_fatura WHERE id = :id AND id_conta_cartao = :id_conta AND status IN ("aberta", "fechada")');
+            $stmt->execute(['id' => $idFatura, 'id_conta' => $idContaCartao]);
             if ((int)$stmt->fetchColumn() !== 1) throw new RuntimeException('A fatura selecionada nao pertence ao cartao ou nao aceita pagamentos.');
         }
         $afterInsert = $idFatura ? function (int $idOperacao) use ($idFatura, $valor): void {
@@ -266,8 +265,8 @@ class cOperacaoFinanceira
         $db = cDataBase::getConnection();
         $db->beginTransaction();
         try {
-            $stmt = $db->prepare('SELECT l.*, c.tipo AS conta_tipo FROM hc_lancamento l INNER JOIN hc_conta c ON c.id = l.id_conta WHERE l.id_usuario = :id_usuario AND l.id IN (:id_debito, :id_credito) AND l.status = "ativo" AND l.id_operacao IS NULL FOR UPDATE');
-            $stmt->execute(['id_usuario' => $idUsuario, 'id_debito' => $idDebito, 'id_credito' => $idCredito]);
+            $stmt = $db->prepare('SELECT l.*, c.tipo AS conta_tipo FROM hc_lancamento l INNER JOIN hc_conta c ON c.id = l.id_conta WHERE l.id IN (:id_debito, :id_credito) AND l.status = "ativo" AND l.id_operacao IS NULL FOR UPDATE');
+            $stmt->execute(['id_debito' => $idDebito, 'id_credito' => $idCredito]);
             $rows = $stmt->fetchAll();
             if (count($rows) !== 2) throw new RuntimeException('Os dois lancamentos devem estar ativos e sem operacao vinculada.');
             $porTipo = [];
@@ -296,10 +295,11 @@ class cOperacaoFinanceira
         $db = cDataBase::getConnection();
         $db->beginTransaction();
         try {
-            $stmt = $db->prepare('SELECT * FROM hc_operacao_financeira WHERE id = :id AND id_usuario = :id_usuario AND status = "ativo" FOR UPDATE');
-            $stmt->execute(['id' => $idOperacao, 'id_usuario' => $idUsuario]);
+            $stmt = $db->prepare('SELECT * FROM hc_operacao_financeira WHERE id = :id AND status = "ativo" FOR UPDATE');
+            $stmt->execute(['id' => $idOperacao]);
             $origem = $stmt->fetch();
             if (!$origem) throw new RuntimeException('Operacao ativa nao encontrada.');
+            $idProprietario = (int)$origem['id_usuario'];
             $importadoStmt = $db->prepare(
                 'SELECT COUNT(*)
                  FROM hc_lancamento l
@@ -315,9 +315,9 @@ class cOperacaoFinanceira
             $movStmt->execute(['id' => $idOperacao]);
             $movimentos = $movStmt->fetchAll();
             if ($movimentos === []) throw new RuntimeException('A operacao nao possui lancamentos ativos.');
-            $idEstorno = $this->insertHeader($idUsuario, 'estorno', date('Y-m-d H:i:s'), 'Estorno: ' . $origem['descricao'], $idOperacao);
+            $idEstorno = $this->insertHeader($idProprietario, 'estorno', date('Y-m-d H:i:s'), 'Estorno: ' . $origem['descricao'], $idOperacao);
             foreach ($movimentos as $item) {
-                $this->insertMovement($idUsuario, $idEstorno, [
+                $this->insertMovement($idProprietario, $idEstorno, [
                     'id_conta' => (int)$item['id_conta'], 'id_categoria' => $item['id_categoria'] !== null ? (int)$item['id_categoria'] : null,
                     'tipo' => $item['tipo'] === 'receita' ? 'despesa' : 'receita', 'valor' => (float)$item['valor'],
                     'impacta_resultado' => (int)$item['impacta_resultado'], 'papel' => 'estorno', 'status' => 'ativo',
@@ -403,8 +403,8 @@ class cOperacaoFinanceira
         if ($ids === []) throw new RuntimeException('Informe ao menos uma conta.');
         $placeholders = implode(',', array_fill(0, count($ids), '?'));
         $db = cDataBase::getConnection();
-        $stmt = $db->prepare('SELECT id, tipo FROM hc_conta WHERE id_usuario = ? AND ativo = 1 AND id IN (' . $placeholders . ')');
-        $stmt->execute(array_merge([$idUsuario], $ids));
+        $stmt = $db->prepare('SELECT id, tipo FROM hc_conta WHERE ativo = 1 AND id IN (' . $placeholders . ')');
+        $stmt->execute($ids);
         $rows = $stmt->fetchAll();
         if (count($rows) !== count($ids)) throw new RuntimeException('Uma das contas e invalida ou esta inativa.');
         $result = [];
@@ -416,9 +416,9 @@ class cOperacaoFinanceira
     {
         if ($idCategoria === null) return;
         $db = cDataBase::getConnection();
-        $stmt = $db->prepare('SELECT COUNT(*) FROM hc_categoria WHERE id = :id AND id_usuario = :id_usuario AND tipo = :tipo AND ativo = 1');
-        $stmt->execute(['id' => $idCategoria, 'id_usuario' => $idUsuario, 'tipo' => $tipo]);
-        if ((int)$stmt->fetchColumn() !== 1) throw new RuntimeException('A categoria nao pertence ao usuario ou possui tipo incompativel.');
+        $stmt = $db->prepare('SELECT COUNT(*) FROM hc_categoria WHERE id = :id AND tipo = :tipo AND ativo = 1');
+        $stmt->execute(['id' => $idCategoria, 'tipo' => $tipo]);
+        if ((int)$stmt->fetchColumn() !== 1) throw new RuntimeException('A categoria possui tipo incompativel ou esta inativa.');
     }
 
     public function getId(): ?int { return $this->id; }

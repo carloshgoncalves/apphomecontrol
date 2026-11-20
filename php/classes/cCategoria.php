@@ -22,8 +22,8 @@ class cCategoria
     public function initById(int $id, ?int $idUsuario = null): void
     {
         $db = cDataBase::getConnection();
-        $stmt = $db->prepare('SELECT * FROM hc_categoria WHERE id = :id AND id_usuario = :id_usuario LIMIT 1');
-        $stmt->execute(['id' => $id, 'id_usuario' => $idUsuario]);
+        $stmt = $db->prepare('SELECT * FROM hc_categoria WHERE id = :id LIMIT 1');
+        $stmt->execute(['id' => $id]);
 
         if ($row = $stmt->fetch()) {
             $this->id = (int)$row['id'];
@@ -61,11 +61,12 @@ class cCategoria
     {
         $db = cDataBase::getConnection();
         $data = $this->toArray();
+        unset($data['id_usuario']);
         $data['id'] = $this->id;
 
         $stmt = $db->prepare(
             'UPDATE hc_categoria SET tipo = :tipo, nome = :nome, cor = :cor, icone = :icone, ativo = :ativo, atualizado_em = NOW()
-             WHERE id = :id AND id_usuario = :id_usuario'
+             WHERE id = :id'
         );
 
         return $stmt->execute($data);
@@ -78,8 +79,8 @@ class cCategoria
         }
 
         $db = cDataBase::getConnection();
-        $stmt = $db->prepare('DELETE FROM hc_categoria WHERE id = :id AND id_usuario = :id_usuario LIMIT 1');
-        return $stmt->execute(['id' => $this->id, 'id_usuario' => $this->idUsuario]);
+        $stmt = $db->prepare('DELETE FROM hc_categoria WHERE id = :id LIMIT 1');
+        return $stmt->execute(['id' => $this->id]);
     }
 
     private function toArray(): array
@@ -96,8 +97,8 @@ class cCategoria
 
     public function listar(int $idUsuario, array $filtros = []): array
     {
-        $where = ['id_usuario = :id_usuario'];
-        $params = ['id_usuario' => $idUsuario];
+        $where = ['1 = 1'];
+        $params = [];
 
         if (!empty($filtros['busca'])) {
             $where[] = '(nome LIKE :busca_nome OR icone LIKE :busca_icone)';
@@ -131,8 +132,7 @@ class cCategoria
     public function listarAtivas(int $idUsuario): array
     {
         $db = cDataBase::getConnection();
-        $stmt = $db->prepare('SELECT id, tipo, nome FROM hc_categoria WHERE id_usuario = :id_usuario AND ativo = 1 ORDER BY tipo, nome');
-        $stmt->execute(['id_usuario' => $idUsuario]);
+        $stmt = $db->query('SELECT id, tipo, nome FROM hc_categoria WHERE ativo = 1 ORDER BY tipo, nome');
 
         return $stmt->fetchAll() ?: [];
     }
@@ -140,8 +140,8 @@ class cCategoria
     public function existsForUser(int $id, int $idUsuario): bool
     {
         $db = cDataBase::getConnection();
-        $stmt = $db->prepare('SELECT COUNT(*) FROM hc_categoria WHERE id = :id AND id_usuario = :id_usuario');
-        $stmt->execute(['id' => $id, 'id_usuario' => $idUsuario]);
+        $stmt = $db->prepare('SELECT COUNT(*) FROM hc_categoria WHERE id = :id');
+        $stmt->execute(['id' => $id]);
 
         return (int)$stmt->fetchColumn() > 0;
     }

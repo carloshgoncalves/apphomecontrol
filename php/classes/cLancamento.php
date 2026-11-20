@@ -28,8 +28,8 @@ class cLancamento
     public function initById(int $id, ?int $idUsuario = null): void
     {
         $db = cDataBase::getConnection();
-        $stmt = $db->prepare('SELECT * FROM hc_lancamento WHERE id = :id AND id_usuario = :id_usuario LIMIT 1');
-        $stmt->execute(['id' => $id, 'id_usuario' => $idUsuario]);
+        $stmt = $db->prepare('SELECT * FROM hc_lancamento WHERE id = :id LIMIT 1');
+        $stmt->execute(['id' => $id]);
 
         if ($row = $stmt->fetch()) {
             $this->id = (int)$row['id'];
@@ -73,13 +73,14 @@ class cLancamento
     {
         $db = cDataBase::getConnection();
         $data = $this->toArray();
+        unset($data['id_usuario']);
         $data['id'] = $this->id;
 
         $stmt = $db->prepare(
             'UPDATE hc_lancamento SET id_conta = :id_conta, id_categoria = :id_categoria, id_operacao = :id_operacao, data_movimento = :data_movimento,
                 descricao = :descricao, tipo = :tipo, impacta_resultado = :impacta_resultado, papel = :papel,
                 valor = :valor, status = :status, observacao = :observacao, atualizado_em = NOW()
-             WHERE id = :id AND id_usuario = :id_usuario'
+             WHERE id = :id'
         );
 
         return $stmt->execute($data);
@@ -92,8 +93,8 @@ class cLancamento
         }
 
         $db = cDataBase::getConnection();
-        $stmt = $db->prepare('DELETE FROM hc_lancamento WHERE id = :id AND id_usuario = :id_usuario LIMIT 1');
-        return $stmt->execute(['id' => $this->id, 'id_usuario' => $this->idUsuario]);
+        $stmt = $db->prepare('DELETE FROM hc_lancamento WHERE id = :id LIMIT 1');
+        return $stmt->execute(['id' => $this->id]);
     }
 
     private function toArray(): array
@@ -116,8 +117,8 @@ class cLancamento
 
     public function listar(int $idUsuario, array $filtros = []): array
     {
-        $where = ['l.id_usuario = :id_usuario'];
-        $params = ['id_usuario' => $idUsuario];
+        $where = ['1 = 1'];
+        $params = [];
 
         if (!empty($filtros['mes'])) {
             $where[] = "DATE_FORMAT(l.data_movimento, '%Y-%m') = :mes";
@@ -167,11 +168,11 @@ class cLancamento
             'SELECT l.*, c.nome AS conta_nome
              FROM hc_lancamento l
              INNER JOIN hc_conta c ON c.id = l.id_conta
-             WHERE l.id_usuario = :id_usuario AND l.status = "ativo"
+             WHERE l.status = "ativo"
              ORDER BY l.data_movimento DESC, l.id DESC
              LIMIT ' . (int)$limite
         );
-        $stmt->execute(['id_usuario' => $idUsuario]);
+        $stmt->execute();
 
         return $stmt->fetchAll() ?: [];
     }
@@ -185,11 +186,10 @@ class cLancamento
                 COALESCE(SUM(CASE WHEN tipo = 'receita' THEN valor ELSE 0 END), 0) AS receitas,
                 COALESCE(SUM(CASE WHEN tipo = 'despesa' THEN valor ELSE 0 END), 0) AS despesas
              FROM hc_lancamento
-             WHERE id_usuario = :id_usuario
-               AND status = 'ativo'
+             WHERE status = 'ativo'
                AND DATE_FORMAT(data_movimento, '%Y-%m') = :mes"
         );
-        $stmt->execute(['id_usuario' => $idUsuario, 'mes' => $mes]);
+        $stmt->execute(['mes' => $mes]);
 
         return $stmt->fetch() ?: ['receitas' => 0, 'despesas' => 0];
     }
@@ -197,13 +197,11 @@ class cLancamento
     public function getSyntheticBalance(int $idUsuario, string $dataInicial, string $dataFinal, ?int $idConta = null): array
     {
         $where = [
-            'l.id_usuario = :id_usuario',
             'l.status = "ativo"',
             'l.data_movimento >= :data_inicial',
             'l.data_movimento < :data_final_exclusiva',
         ];
         $params = [
-            'id_usuario' => $idUsuario,
             'data_inicial' => $dataInicial . ' 00:00:00',
             'data_final_exclusiva' => (new DateTimeImmutable($dataFinal))->modify('+1 day')->format('Y-m-d 00:00:00'),
         ];

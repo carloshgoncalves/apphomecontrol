@@ -25,8 +25,8 @@ class cConta
     public function initById(int $id, ?int $idUsuario = null): void
     {
         $db = cDataBase::getConnection();
-        $stmt = $db->prepare('SELECT * FROM hc_conta WHERE id = :id AND id_usuario = :id_usuario LIMIT 1');
-        $stmt->execute(['id' => $id, 'id_usuario' => $idUsuario]);
+        $stmt = $db->prepare('SELECT * FROM hc_conta WHERE id = :id LIMIT 1');
+        $stmt->execute(['id' => $id]);
 
         if ($row = $stmt->fetch()) {
             $this->id = (int)$row['id'];
@@ -67,12 +67,13 @@ class cConta
     {
         $db = cDataBase::getConnection();
         $data = $this->toArray();
+        unset($data['id_usuario']);
         $data['id'] = $this->id;
 
         $stmt = $db->prepare(
             'UPDATE hc_conta SET id_banco = :id_banco, nome = :nome, tipo = :tipo, agencia = :agencia, numero = :numero,
                 saldo_inicial = :saldo_inicial, cor = :cor, ativo = :ativo, atualizado_em = NOW()
-             WHERE id = :id AND id_usuario = :id_usuario'
+             WHERE id = :id'
         );
 
         return $stmt->execute($data);
@@ -85,8 +86,8 @@ class cConta
         }
 
         $db = cDataBase::getConnection();
-        $stmt = $db->prepare('DELETE FROM hc_conta WHERE id = :id AND id_usuario = :id_usuario LIMIT 1');
-        return $stmt->execute(['id' => $this->id, 'id_usuario' => $this->idUsuario]);
+        $stmt = $db->prepare('DELETE FROM hc_conta WHERE id = :id LIMIT 1');
+        return $stmt->execute(['id' => $this->id]);
     }
 
     private function toArray(): array
@@ -106,8 +107,8 @@ class cConta
 
     public function listar(int $idUsuario, array $filtros = []): array
     {
-        $where = ['c.id_usuario = :id_usuario'];
-        $params = ['id_usuario' => $idUsuario];
+        $where = ['1 = 1'];
+        $params = [];
 
         if (!empty($filtros['busca'])) {
             $where[] = '(c.nome LIKE :busca_conta OR b.nome LIKE :busca_banco OR c.agencia LIKE :busca_agencia OR c.numero LIKE :busca_numero)';
@@ -163,8 +164,7 @@ class cConta
     public function listarAtivas(int $idUsuario): array
     {
         $db = cDataBase::getConnection();
-        $stmt = $db->prepare('SELECT id, id_banco, nome, tipo, agencia FROM hc_conta WHERE id_usuario = :id_usuario AND ativo = 1 ORDER BY nome');
-        $stmt->execute(['id_usuario' => $idUsuario]);
+        $stmt = $db->query('SELECT id, id_banco, nome, tipo, agencia FROM hc_conta WHERE ativo = 1 ORDER BY nome');
 
         return $stmt->fetchAll() ?: [];
     }
@@ -175,10 +175,10 @@ class cConta
         $stmt = $db->prepare(
             "SELECT DISTINCT id_banco, agencia
              FROM hc_conta
-             WHERE id_usuario = :id_usuario AND agencia IS NOT NULL AND TRIM(agencia) <> ''
+             WHERE agencia IS NOT NULL AND TRIM(agencia) <> ''
              ORDER BY id_banco, agencia"
         );
-        $stmt->execute(['id_usuario' => $idUsuario]);
+        $stmt->execute();
 
         return $stmt->fetchAll() ?: [];
     }
@@ -186,8 +186,8 @@ class cConta
     public function existsForUser(int $id, int $idUsuario): bool
     {
         $db = cDataBase::getConnection();
-        $stmt = $db->prepare('SELECT COUNT(*) FROM hc_conta WHERE id = :id AND id_usuario = :id_usuario');
-        $stmt->execute(['id' => $id, 'id_usuario' => $idUsuario]);
+        $stmt = $db->prepare('SELECT COUNT(*) FROM hc_conta WHERE id = :id');
+        $stmt->execute(['id' => $id]);
 
         return (int)$stmt->fetchColumn() > 0;
     }
@@ -195,8 +195,8 @@ class cConta
     public function ativaParaUsuario(int $id, int $idUsuario): bool
     {
         $db = cDataBase::getConnection();
-        $stmt = $db->prepare('SELECT COUNT(*) FROM hc_conta WHERE id = :id AND id_usuario = :id_usuario AND ativo = 1');
-        $stmt->execute(['id' => $id, 'id_usuario' => $idUsuario]);
+        $stmt = $db->prepare('SELECT COUNT(*) FROM hc_conta WHERE id = :id AND ativo = 1');
+        $stmt->execute(['id' => $id]);
 
         return (int)$stmt->fetchColumn() > 0;
     }
