@@ -54,7 +54,7 @@ $totais = $balancete['totais'];
     <button class="primary">Gerar balancete</button>
 </form>
 
-<section class="grid">
+<section class="grid balancete-resumo">
     <article class="card">
         <span>Saldo anterior</span>
         <strong class="<?php echo (float)$totais['saldo_anterior'] >= 0 ? 'positive' : 'negative'; ?>">

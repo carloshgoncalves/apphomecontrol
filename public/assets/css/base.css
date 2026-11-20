@@ -188,6 +188,7 @@ tr:nth-child(even) td { background: #fafbfc; }
 .extrato-filtros { display: grid; grid-template-columns: repeat(2, minmax(180px, 240px)); }
 
 .balancete-filtros { display: grid; grid-template-columns: repeat(3, minmax(180px, 240px)) auto; }
+.balancete-resumo { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .balancete-secao { margin-top: 14px; }
 .balancete-secao h2 { margin: 0 0 12px; font-size: 18px; }
 .balancete-total td { border-top: 2px solid var(--line); font-weight: 700; }
