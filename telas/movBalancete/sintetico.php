@@ -56,11 +56,17 @@ $totais = $balancete['totais'];
 
 <section class="grid">
     <article class="card">
-        <span>Receitas</span>
+        <span>Saldo anterior</span>
+        <strong class="<?php echo (float)$totais['saldo_anterior'] >= 0 ? 'positive' : 'negative'; ?>">
+            <?php echo money_br($totais['saldo_anterior']); ?>
+        </strong>
+    </article>
+    <article class="card">
+        <span>Receitas do periodo</span>
         <strong class="positive"><?php echo money_br($totais['receitas']); ?></strong>
     </article>
     <article class="card">
-        <span>Despesas</span>
+        <span>Despesas do periodo</span>
         <strong class="negative"><?php echo money_br($totais['despesas']); ?></strong>
     </article>
     <article class="card">

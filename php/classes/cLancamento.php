@@ -200,6 +200,12 @@ class cLancamento
             'l.status = "ativo"',
             'l.data_movimento >= :data_inicial',
             'l.data_movimento < :data_final_exclusiva',
+            'NOT EXISTS (
+                SELECT 1
+                FROM hc_categoria saldo_categoria
+                WHERE saldo_categoria.id = l.id_categoria
+                  AND saldo_categoria.nome = "Saldo Anterior"
+            )',
         ];
         $params = [
             'data_inicial' => $dataInicial . ' 00:00:00',
@@ -212,6 +218,38 @@ class cLancamento
         }
 
         $db = cDataBase::getConnection();
+        $saldoAnteriorWhere = [];
+        $saldoAnteriorParams = ['data_inicial' => $dataInicial . ' 00:00:00'];
+        if ($idConta !== null) {
+            $saldoAnteriorWhere[] = 'c.id = :id_conta';
+            $saldoAnteriorParams['id_conta'] = $idConta;
+        }
+        $saldoAnteriorStmt = $db->prepare(
+            'SELECT COALESCE(SUM(
+                c.saldo_inicial + COALESCE((
+                    SELECT SUM(CASE
+                        WHEN anterior.tipo = "receita" THEN anterior.valor
+                        WHEN anterior.tipo = "despesa" THEN -anterior.valor
+                        ELSE 0
+                    END)
+                    FROM hc_lancamento anterior
+                    WHERE anterior.id_conta = c.id
+                      AND anterior.status = "ativo"
+                      AND anterior.data_movimento < :data_inicial
+                      AND NOT EXISTS (
+                          SELECT 1
+                          FROM hc_categoria saldo_categoria
+                          WHERE saldo_categoria.id = anterior.id_categoria
+                            AND saldo_categoria.nome = "Saldo Anterior"
+                      )
+                ), 0)
+            ), 0) AS saldo_anterior
+             FROM hc_conta c'
+             . ($saldoAnteriorWhere !== [] ? ' WHERE ' . implode(' AND ', $saldoAnteriorWhere) : '')
+        );
+        $saldoAnteriorStmt->execute($saldoAnteriorParams);
+        $saldoAnterior = round((float)$saldoAnteriorStmt->fetchColumn(), 2);
+
         $contasStmt = $db->prepare(
             'SELECT c.id, c.nome AS conta_nome, b.nome AS banco_nome,
                 COUNT(l.id) AS quantidade,
@@ -250,9 +288,10 @@ class cLancamento
             'categorias' => $categorias,
             'totais' => [
                 'quantidade' => array_sum(array_map(static fn(array $conta): int => (int)$conta['quantidade'], $contas)),
+                'saldo_anterior' => $saldoAnterior,
                 'receitas' => $receitas,
                 'despesas' => $despesas,
-                'resultado' => round($receitas - $despesas, 2),
+                'resultado' => round($saldoAnterior + $receitas - $despesas, 2),
             ],
         ];
     }
