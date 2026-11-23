@@ -14,15 +14,36 @@ class cClassificadorExtrato
         ],
         'despesa' => [
             'Alimentação' => ['#d97745', 'food'],
+            'Animais' => ['#8b6f47', 'heart'],
             'Assinaturas' => ['#64748b', 'repeat'],
+            'Beleza' => ['#b779a1', 'heart'],
+            'Cartão de Crédito' => ['#64748b', 'card'],
+            'Diarista' => ['#8b5e3c', 'home'],
             'Dízimo e Oferta' => ['#8b5e3c', 'heart'],
             'Educação' => ['#6d5cae', 'book'],
+            'Empréstimos' => ['#9a5d51', 'bank'],
+            'Farmácia' => ['#b4535a', 'heart'],
             'Impostos' => ['#9a5d51', 'bank'],
+            'Internet' => ['#64748b', 'repeat'],
             'Lazer' => ['#b7791f', 'party'],
+            'Luz' => ['#d97745', 'home'],
+            'Mesadas' => ['#3b82a0', 'plus'],
             'Moradia' => ['#8b5e3c', 'home'],
+            'Não identificado' => ['#6b7280', 'tag'],
+            'Presentes e Doações' => ['#b7791f', 'heart'],
+            'Previdência Jr' => ['#28786b', 'chart'],
+            'Reforma da Casa' => ['#8b5e3c', 'home'],
+            'Roupas' => ['#b779a1', 'tag'],
             'Saúde' => ['#b4535a', 'heart'],
             'Seguros' => ['#3b82a0', 'shield'],
+            'Suplementos' => ['#2f855a', 'heart'],
+            'Tarifas' => ['#9a5d51', 'bank'],
+            'Telefone' => ['#64748b', 'repeat'],
             'Transporte' => ['#3b82a0', 'car'],
+            'Transferência CHG PJ - BB' => ['#28786b', 'rotate'],
+            'Tunac' => ['#28786b', 'rotate'],
+            'Utensílios e Decoração' => ['#8b5e3c', 'home'],
+            'Água' => ['#3b82a0', 'home'],
             'Aplicação/Investimentos' => ['#28786b', 'chart'],
         ],
     ];
@@ -37,7 +58,7 @@ class cClassificadorExtrato
         $db = cDataBase::getConnection();
         $placeholders = implode(',', array_fill(0, count($importIds), '?'));
         $stmt = $db->prepare(
-            'SELECT x.id, x.tipo, x.descricao, x.detalhes, i.id_usuario
+            'SELECT x.id, x.tipo, x.descricao, x.detalhes, i.id_usuario, i.tipo_documento
              FROM hc_extrato_item x
              INNER JOIN hc_extrato_importacao i ON i.id = x.id_importacao
              WHERE x.id_importacao IN (' . $placeholders . ')
@@ -59,7 +80,9 @@ class cClassificadorExtrato
         try {
             $update = $db->prepare('UPDATE hc_extrato_item SET id_categoria = :id_categoria, atualizado_em = NOW() WHERE id = :id');
             foreach ($items as $item) {
-                $category = $this->classifyItem($item['tipo'], $item['descricao'] . ' ' . ($item['detalhes'] ?? ''));
+                $category = $item['tipo_documento'] === 'fatura' && $item['tipo'] === 'receita'
+                    ? 'Reembolso'
+                    : $this->classifyItem($item['tipo'], $item['descricao'] . ' ' . ($item['detalhes'] ?? ''));
                 $userId = (int)$item['id_usuario'];
                 $categoryId = $categoryIds[$userId][$item['tipo']][$category] ?? null;
                 if ($categoryId === null) {
@@ -113,32 +136,34 @@ class cClassificadorExtrato
         if ($this->contains($text, ['BB RENDE FACIL', 'APLICACAO BB', 'APLICACAO POUPANCA', 'APLICACAO CDB'])) return 'Aplicação/Investimentos';
         if ($this->contains($text, ['BRASILPREV'])) return 'Previdência Jr';
         if ($this->contains($text, ['PAGTO CARTAO CREDITO', 'ITAU UNIBANCO HOLDING'])) return 'Cartão de Crédito';
-        if ($this->contains($text, ['ASSOC.EDUC', 'ASSOC EDUC', 'MARIA HELENA DE MIRANDA', 'MUSICAL SONORA', 'CENTRO FEDERAL DE EDUCAC', 'CASA PUBLICADORA BRASILEI', 'EQUIPE TIO GABRIEL', 'PAPELARIA'])) return 'Educação';
+        if ($this->contains($text, ['ASSOC.EDUC', 'ASSOC EDUC', 'MARIA HELENA DE MIRANDA', 'MUSICAL SONORA', 'CENTRO FEDERAL DE EDUCAC', 'CASA PUBLICADORA BRASILEI', 'CASA PUBLICAD', 'CPB MATRIZ', 'SERVICO EDUCACIONAL', 'EQUIPE TIO GABRIEL', 'PAPELARIA'])) return 'Educação';
         if ($this->contains($text, ['MISSAO MINEIRA', 'ASSOC DA UNIAO ESTE', 'DIZIMO', 'IGREJA'])) return 'Dízimo e Oferta';
         if ($this->contains($text, ['CEMIG', 'ENERGIA ELETRICA'])) return 'Luz';
         if ($this->contains($text, ['SANEAMENTO', 'COPASA', 'CONTA AGUA'])) return 'Água';
         if ($this->contains($text, ['GIGA MAIS', 'SUMICITY', 'FIBRA TELECOM', 'PAGAMENTO DE INTERNET'])) return 'Internet';
-        if ($this->contains($text, ['VIVO', 'PAGAMENTO DE TELEFONE', 'CONTA TELEFONE', 'TELEFONE PRE-PAGO', 'CLARO', 'TIM S.A'])) return 'Telefone';
+        if ($this->contains($text, ['VIVO', 'PAGAMENTO DE TELEFONE', 'CONTA TELEFONE', 'TELEFONE PRE-PAGO', 'RECARG CEL', 'CLARO', 'TIM S.A'])) return 'Telefone';
         if ($this->contains($text, ['PRESTA CRED IMOBILI', 'SEGURO RESIDENCIAL', 'CONDOMINIO', 'ALUGUEL'])) return 'Moradia';
         if ($this->contains($text, ['PGTO CDC', 'PAGAMENTO PARCELA FINANCI', 'CREDITO ACESSIBILIDADE', 'CREDITO RENOVACAO', 'CREDITO SALARIO'])) return 'Empréstimos';
         if ($this->contains($text, ['IOF', 'I.O.F', 'PAGAMENTO DE IMPOSTOS', 'SECRET. FAZENDA', 'PREF MUNIC', 'MUNICIPIO DE ARAXA'])) return 'Impostos';
-        if ($this->contains($text, ['COBRANCA DE JUROS', 'JUROS SALDO', 'TARIFA'])) return 'Tarifas';
-        if ($this->contains($text, ['BB SEGUROS', 'MENSALIDADE SEGURO'])) return 'Seguros';
+        if ($this->contains($text, ['COBRANCA DE JUROS', 'JUROS SALDO', 'JUROS PAGAMENTO', 'ENCARGOS FINANC', 'TARIFA'])) return 'Tarifas';
+        if ($this->contains($text, ['BB SEGUROS', 'MENSALIDADE SEGURO', 'MAPFRE SEGURO'])) return 'Seguros';
         if ($this->contains($text, ['CHG CONSULTORIA'])) return 'Transferência CHG PJ - BB';
         if ($this->contains($text, ['FERNANDA ALVES DE OLIVEIR', 'FERNANDA A O GONCALVES', 'TUNA PAGAMENTOS'])) return 'Tunac';
         if ($this->contains($text, ['LETICIA DE OLIVEIRA', 'CICERA MARIA DA SILVA'])) return 'Diarista';
         if ($this->contains($text, ['MATEUS ALVES GONCALVES'])) return 'Mesadas';
-        if ($this->contains($text, ['NATURA', 'COSMETIC', 'IZAMARIS', 'SALAO', 'CABELEIRE'])) return 'Beleza';
-        if ($this->contains($text, ['DROGA', 'FARMAC', 'RAIA DROGASIL', 'UNISAUDE'])) return 'Farmácia';
-        if ($this->contains($text, ['SUPLEMENT'])) return 'Suplementos';
-        if ($this->contains($text, ['CALCAD', 'VESTUARIO', 'ROUPAS', 'LOJAS STELA', 'CASAS PERNAMBUCANAS', 'TECIDOS'])) return 'Roupas';
-        if ($this->contains($text, ['MATERIAIS DE CO', 'GESSO', 'MATERIAL DE CONSTRU', 'TINTAS', 'MAFRO FERRAGENS', 'ESTRUTURA METALICA'])) return 'Reforma da Casa';
-        if ($this->contains($text, ['COZINE', 'SHOPEE', 'MEGA UTIL MIX', 'KAMEL MEGA MIX', 'JN PRECO UNICO', 'MAGALUPAY', 'VAPT VUPT EQUIPAMENTOS', 'LINDA CASA ENXOVAIS', 'PTY*PRECO UNICO'])) return 'Utensílios e Decoração';
-        if ($this->contains($text, ['POSTO', 'EPR TRIANGULO', 'TAXI', 'UBER', 'DREAM MOTORS', 'BORRACHARIA', 'JETSHR', 'COOPERATIVA R ARAXA', 'SEM PARAR', 'VIAGENS E TURISMO', 'ESTACIONAMENTO', 'LAVAJ'])) return 'Transporte';
-        if ($this->contains($text, ['ACADEMIA', 'OTICA'])) return 'Saúde';
-        if ($this->contains($text, ['SUPERMERC', 'SUPERMECADO', 'ECONOMART', 'MERCADO OFICIAL', 'COMERCIAL PIMENTA', 'MART MINAS', 'BARBOSAO', 'SACOLAO', 'RESTAURANTE', 'LANCH', 'ACAI', 'SORVET', 'CHOCOLAT', 'PAMONHARIA', 'PAO DE MARIA', 'DOCES', 'JIN JIN', 'KI KITANDAS', 'COMERCIAL PERDIGUEIR', 'BOM NEGOCIO', 'GUANABARA', 'PODEROSO CHICKEN'])) return 'Alimentação';
-        if ($this->contains($text, ['NETFLIX', 'SPOTIFY', 'GOOGLE', 'APPLE.COM', 'AMAZON PRIME', 'HOSTGATOR', 'FRENTETECH'])) return 'Assinaturas';
-        if ($this->contains($text, ['SHOPPING', 'CINEMA', 'BAR E REST', 'PARQUE', 'HOTEL', 'ASSOCIACAO ATLETICA'])) return 'Lazer';
+        if ($this->contains($text, ['NATURA', 'COSMETIC', 'IZAMARIS', 'SALAO', 'CABELEIRE', 'BELEZA NA', 'BELLE ALENCAR', 'OZILENE STUDI'])) return 'Beleza';
+        if ($this->contains($text, ['DROGA', 'FARMAC', 'MORANE FARMA', 'PAGUE MENOS', 'ARAUJO LOJA', 'ENTREFARMA', 'FARMELHOR', 'CALLFARMA', 'MAXI POPULAR', 'RAIA DROGASIL', 'UNISAUDE'])) return 'Farmácia';
+        if ($this->contains($text, ['SUPLEMENT', 'GROWTHSUPPL'])) return 'Suplementos';
+        if ($this->contains($text, ['SHEIN', 'FISIA NIKE', 'PRIVALIA', 'HAVAIANAS', 'CALCAD', 'VESTUARIO', 'ROUPAS', 'MODA ', 'MODAEMFORMA', 'MODA INTIMA', 'CONFECCOES', 'CASA DAS LINHAS', 'LOJAS REDE', 'TROPZZ', 'MALHAS', 'CAMISETAS', 'FOR MEN', 'LOJAS STELA', 'CASAS PERNAMBUCANAS', 'TECIDOS'])) return 'Roupas';
+        if ($this->contains($text, ['MATERIAIS DE CO', 'MATERIAL DE CONSTRU', 'CONSTRUMAIS', 'M E R MAT CONSTRUCAO', 'MADEIREIRA', 'PARAFUS', 'FERRAG', 'FERRO ACO', 'MANFIL', 'PATROFERRO', 'ISMAFER', 'BG ELETRICA', 'RC DISTRIBUIDORA DE PIS', 'OCONSTRUTOR', 'REPARA', 'VIDROLAR', 'GESSO', 'TINTAS', 'MAFRO FERRAGENS', 'ESTRUTURA METALICA'])) return 'Reforma da Casa';
+        if ($this->contains($text, ['BHM PET', 'BAHAPET', 'PET LAVOURA', 'BICHO MANIA', 'AGROVET', 'AGRO CAMPO', 'AGRO JPR', 'CASA DA LAVOURA', 'CASA DO FAZENDEIRO', 'MILA AGRO', 'CONSTRUPET'])) return 'Animais';
+        if ($this->contains($text, ['FLORICULTURA', 'FLORA URCIANO', 'ARTESANATO', 'SOUVENIR', 'LUD FESTAS'])) return 'Presentes e Doações';
+        if ($this->contains($text, ['COZINE', 'MERCADOLIVRE', 'MERCADO LIVRE', 'MP MERCADOLIVRE', 'AMAZON BR', 'AMAZON MARKET', 'AMAZONMKTPLC', 'SHOPEE', 'ALIEXPRESS', 'CASASBAHIA', 'LOJAS AMERICANAS', 'MERCADAO DOS IMPORTADOS', 'KAMEL MEGA MIX', 'MELIMAIS', 'MEGA UTIL', 'MEGAWANY', 'MAXSHOP', 'HAVAN ', 'MUNDO DAS UTILIDAD', 'JN PRECO UNIC', 'PTY PRECO UNI', 'MAGALUPAY', 'VAPT VUPT EQUIPAMENTOS', 'LINDA CASA', 'LINDACASA', 'DECORACASA', 'DECORTEXTIL'])) return 'Utensílios e Decoração';
+        if ($this->contains($text, ['PETRO BULL', 'PETROBOM', 'BULL PETROLEO', 'BULL EXPRESS', 'CAMARGO COMBUSTIVEIS', 'IBIA GAS', 'RLM COMBUSTIVEIS', 'DECIO ', 'BUFFON', 'POSTO', 'EPR TRIANGULO', 'TAXI', 'UBER', 'DREAM MOTORS', 'ARAXA DRIVE', 'CONTRA MAO ACESSORIOS', 'MOTOCENTER', 'AUTOZONE', 'AUTO ELETRICA', 'EURO RP VEICU', 'BATERIAS', 'PNEUS', 'PARABRISAS', 'BORRACHARIA', 'JETSHR', 'COOPERATIVA ROTA', 'COOPERATIVA R ARAXA', 'SEM PARAR', 'SEMPARAR', 'REAL EXPRESSO', 'GONTIJO', 'AZUL LINHAS', 'ORINTER TOUR', 'LOCALIZA', 'VIAGENS E TURISMO', 'ESTACIONAMENTO', 'PARKING', 'NEXTOR PARK', 'LAVAJ'])) return 'Transporte';
+        if ($this->contains($text, ['WELLHUB', 'GYMPASS', 'ACADEMIA', 'DENTAL', 'CONSULTORIO', 'LABORATOR', 'DRA ', 'DR ', 'RDSAUDE', 'TELAVITA', 'REPOSTURE', 'SEMPRE FIT', 'ALWAYSFIT', 'OTICA', 'OCULOS'])) return 'Saúde';
+        if ($this->contains($text, ['BAHAMAS', 'MIX ARAXA', 'ACOUGUE', 'KIBIG', 'CASA DE CARNES', 'SUPERMERC', 'SUPERMECADO', 'ATACAD', 'ECONOMART', 'MERCADO OFICIAL', 'MERCADO DIAS', 'MERCEARIA', 'VERDURAO', 'FRUTIBOM', 'COMERCIAL PIMENTA', 'MART MINAS', 'BARBOSAO', 'SACOLAO', 'RESTAURANTE', 'CHURRASC', 'PIZZ', 'BURGUER', 'LANCH', 'PASTEL', 'PADARIA', 'PAO ', 'BOLOS', 'BISCOITO', 'ALIMENT', 'FOOD', 'SUSHI', 'ACAI', 'SORVET', 'GELAT', 'CHOCOLAT', 'CACAU', 'PAMONHARIA', 'DOCES', 'CONVENIENCIA', 'ESPET', 'TEMPERO', 'EMPORIO', 'FRANGO', 'PANDURATA', 'SABOR', 'RODOSNACK', 'DISTRIBUIDORA BEB', 'JIN JIN', 'KI KITANDAS', 'COMERCIAL PERDIGUEIR', 'BOM NEGOCIO', 'GUANABARA', 'PODEROSO CHICKEN'])) return 'Alimentação';
+        if ($this->contains($text, ['NETFLIX', 'SPOTIFY', 'GOOGLE', 'APPLE.COM', 'APPLECOM', 'APPLE COM', 'AMAZON PRIME', 'AMAZONPRIME', 'AMAZON MUSIC', 'AMAZON AD FREE', 'OPENAI', 'CHATGPT', 'INTELLIJ', 'JETBRAINS', 'CRUNCHYROLL', 'INKARNATE', 'MESHY', 'HITEM3D', 'PLAYSTATION', 'PLAYSTATI', 'SONYPLAY', 'STEAM', 'DISNEY PLUS', 'HBO MAX', 'HELPHBOMAX', 'VIACOMCBS', 'MICROSOFT', 'DNH*DOMAINS', 'HOSTGATOR', 'FRENTETECH'])) return 'Assinaturas';
+        if ($this->contains($text, ['SHOPPING', 'CINEMA', 'BAR E REST', 'PARQUE', 'TERMAS', 'CALDAS NOVAS', 'PASSEIOS', 'HOTEL', 'MOTEL', 'ASSOCIACAO ATLETICA', 'ASSOCIACAO CULTURAL'])) return 'Lazer';
         return 'Não identificado';
     }
 

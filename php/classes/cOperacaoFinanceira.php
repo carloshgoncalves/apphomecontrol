@@ -259,6 +259,113 @@ class cOperacaoFinanceira
         ], $afterInsert);
     }
 
+    public function reconcileExistingCardPayment(int $idUsuario, int $idLancamentoDebito, int $idContaCartao, ?int $idFatura = null): int
+    {
+        $contas = $this->getAccounts($idUsuario, [$idContaCartao]);
+        if (($contas[$idContaCartao]['tipo'] ?? '') !== 'cartao_credito') {
+            throw new RuntimeException('Selecione uma conta do tipo cartao de credito.');
+        }
+
+        $db = cDataBase::getConnection();
+        $db->beginTransaction();
+        try {
+            $stmt = $db->prepare(
+                'SELECT *
+                 FROM hc_lancamento
+                 WHERE id = :id
+                   AND tipo = "despesa"
+                   AND status = "ativo"
+                   AND id_operacao IS NULL
+                   AND id_conta <> :id_conta_cartao
+                 FOR UPDATE'
+            );
+            $stmt->execute([
+                'id' => $idLancamentoDebito,
+                'id_conta_cartao' => $idContaCartao,
+            ]);
+            $debito = $stmt->fetch();
+            if (!$debito) {
+                throw new RuntimeException('O debito informado nao esta disponivel para conciliacao.');
+            }
+
+            if ($idFatura !== null) {
+                $invoiceStmt = $db->prepare(
+                    'SELECT COUNT(*)
+                     FROM hc_fatura
+                     WHERE id = :id
+                       AND id_conta_cartao = :id_conta_cartao
+                       AND status IN ("aberta", "fechada")'
+                );
+                $invoiceStmt->execute([
+                    'id' => $idFatura,
+                    'id_conta_cartao' => $idContaCartao,
+                ]);
+                if ((int)$invoiceStmt->fetchColumn() !== 1) {
+                    throw new RuntimeException('A fatura informada nao aceita este pagamento.');
+                }
+            }
+
+            $idProprietario = (int)$debito['id_usuario'];
+            $descricao = 'Conciliacao de fatura: ' . $debito['descricao'];
+            $idOperacao = $this->insertHeader(
+                $idProprietario,
+                'pagamento_fatura',
+                $debito['data_movimento'],
+                $descricao
+            );
+
+            $update = $db->prepare(
+                'UPDATE hc_lancamento
+                 SET id_operacao = :id_operacao, impacta_resultado = 0,
+                     papel = "origem", atualizado_em = NOW()
+                 WHERE id = :id AND id_operacao IS NULL'
+            );
+            $update->execute([
+                'id_operacao' => $idOperacao,
+                'id' => $idLancamentoDebito,
+            ]);
+            if ($update->rowCount() !== 1) {
+                throw new RuntimeException('O debito da fatura foi alterado durante a conciliacao.');
+            }
+
+            $this->insertMovement($idProprietario, $idOperacao, [
+                'id_conta' => $idContaCartao,
+                'tipo' => 'receita',
+                'valor' => (float)$debito['valor'],
+                'impacta_resultado' => 0,
+                'papel' => 'destino',
+            ], $debito['data_movimento'], $descricao);
+
+            if ($idFatura !== null) {
+                $db->prepare(
+                    'INSERT INTO hc_fatura_pagamento (id_fatura, id_operacao, valor, criado_em)
+                     VALUES (:id_fatura, :id_operacao, :valor, NOW())'
+                )->execute([
+                    'id_fatura' => $idFatura,
+                    'id_operacao' => $idOperacao,
+                    'valor' => (float)$debito['valor'],
+                ]);
+                $db->prepare(
+                    'UPDATE hc_fatura f
+                     SET f.status = IF(
+                         (SELECT COALESCE(SUM(p.valor), 0) FROM hc_fatura_pagamento p WHERE p.id_fatura = f.id) >= f.valor_total,
+                         "paga",
+                         "fechada"
+                     ), f.atualizado_em = NOW()
+                     WHERE f.id = :id'
+                )->execute(['id' => $idFatura]);
+            }
+
+            $db->commit();
+            return $idOperacao;
+        } catch (Throwable $e) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
     public function linkExistingMovements(int $idUsuario, int $idDebito, int $idCredito, string $natureza): int
     {
         if (!in_array($natureza, ['transferencia', 'aplicacao', 'resgate', 'pagamento_fatura', 'emprestimo'], true)) throw new InvalidArgumentException('Natureza invalida para conciliacao.');

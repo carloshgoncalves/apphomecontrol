@@ -8,6 +8,7 @@ class cExtratoImportacao
 {
     public function criar(int $idUsuario, int $idBanco, int $idConta, string $layoutCodigo, string $dataExtrato, string $periodo, string $arquivoNome, string $arquivoHash, array $items, string $tipoDocumento = 'extrato', ?int $idFatura = null): int
     {
+        $items = $this->withSemanticFingerprints($idConta, $items);
         $db = cDataBase::getConnection();
         $db->beginTransaction();
 
@@ -26,8 +27,8 @@ class cExtratoImportacao
             ]);
             $id = (int)$db->lastInsertId();
             $itemStmt = $db->prepare(
-                'INSERT INTO hc_extrato_item (id_importacao, id_fatura, linha_origem, identificador_origem, estabelecimento, parcela_atual, parcela_total, data_movimento, descricao, detalhes, documento, valor, tipo, status, criado_em, atualizado_em)
-                 VALUES (:id_importacao, :id_fatura, :linha_origem, :identificador_origem, :estabelecimento, :parcela_atual, :parcela_total, :data_movimento, :descricao, :detalhes, :documento, :valor, :tipo, "pendente", NOW(), NOW())'
+                'INSERT INTO hc_extrato_item (id_importacao, id_fatura, linha_origem, identificador_origem, impressao_semantica, estabelecimento, parcela_atual, parcela_total, data_movimento, descricao, detalhes, documento, valor, tipo, status, criado_em, atualizado_em)
+                 VALUES (:id_importacao, :id_fatura, :linha_origem, :identificador_origem, :impressao_semantica, :estabelecimento, :parcela_atual, :parcela_total, :data_movimento, :descricao, :detalhes, :documento, :valor, :tipo, "pendente", NOW(), NOW())'
             );
             foreach ($items as $item) {
                 $itemStmt->execute([
@@ -35,6 +36,7 @@ class cExtratoImportacao
                     'id_fatura' => $idFatura,
                     'linha_origem' => $item['linha_origem'],
                     'identificador_origem' => $item['identificador_origem'] ?? null,
+                    'impressao_semantica' => $item['impressao_semantica'],
                     'estabelecimento' => $item['estabelecimento'] ?? null,
                     'parcela_atual' => $item['parcela_atual'] ?? null,
                     'parcela_total' => $item['parcela_total'] ?? null,
@@ -57,8 +59,95 @@ class cExtratoImportacao
                 throw new RuntimeException('Este arquivo ja possui um lote ativo e nao pode ser importado novamente.', 0, $e);
             }
 
+            if ($e instanceof PDOException
+                && (int)($e->errorInfo[1] ?? 0) === 1062
+                && str_contains($e->getMessage(), 'hc_extrato_item_impressao_semantica_ativa_unq')) {
+                throw new RuntimeException('Um ou mais movimentos ja existem em outro lote ativo e nao podem ser importados novamente.', 0, $e);
+            }
+
             throw $e;
         }
+    }
+
+    public function backfillSemanticFingerprints(): int
+    {
+        $db = cDataBase::getConnection();
+        $stmt = $db->query(
+            'SELECT x.id, x.id_importacao, x.linha_origem, x.identificador_origem,
+                    x.estabelecimento, x.parcela_atual, x.parcela_total,
+                    x.data_movimento, x.descricao, x.detalhes, x.documento,
+                    x.valor, x.tipo, i.id_conta
+             FROM hc_extrato_item x
+             INNER JOIN hc_extrato_importacao i ON i.id = x.id_importacao
+             WHERE x.impressao_semantica IS NULL
+             ORDER BY x.id_importacao, x.linha_origem, x.id'
+        );
+        $rows = $stmt->fetchAll() ?: [];
+        if ($rows === []) {
+            return 0;
+        }
+
+        $groups = [];
+        foreach ($rows as $row) {
+            $groups[(int)$row['id_importacao']][] = $row;
+        }
+
+        $db->beginTransaction();
+        try {
+            $update = $db->prepare(
+                'UPDATE hc_extrato_item
+                 SET impressao_semantica = :impressao_semantica, atualizado_em = NOW()
+                 WHERE id = :id AND impressao_semantica IS NULL'
+            );
+            $total = 0;
+            foreach ($groups as $items) {
+                $items = $this->withSemanticFingerprints((int)$items[0]['id_conta'], $items);
+                foreach ($items as $item) {
+                    $update->execute([
+                        'impressao_semantica' => $item['impressao_semantica'],
+                        'id' => (int)$item['id'],
+                    ]);
+                    $total += $update->rowCount();
+                }
+            }
+            $db->commit();
+            return $total;
+        } catch (Throwable $e) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    private function withSemanticFingerprints(int $idConta, array $items): array
+    {
+        $occurrences = [];
+        foreach ($items as &$item) {
+            $base = implode('|', [
+                'v1',
+                (string)$idConta,
+                substr((string)($item['data_movimento'] ?? ''), 0, 10),
+                $this->normalizeSemanticValue((string)($item['documento'] ?? '')),
+                (string)($item['tipo'] ?? ''),
+                number_format(abs((float)($item['valor'] ?? 0)), 2, '.', ''),
+                $this->normalizeSemanticValue((string)($item['descricao'] ?? '')),
+                (string)($item['parcela_atual'] ?? ''),
+                (string)($item['parcela_total'] ?? ''),
+            ]);
+            $occurrences[$base] = ($occurrences[$base] ?? 0) + 1;
+            $item['impressao_semantica'] = hash('sha256', $base . '|' . $occurrences[$base]);
+        }
+        unset($item);
+        return $items;
+    }
+
+    private function normalizeSemanticValue(string $value): string
+    {
+        $value = mb_strtoupper(trim($value), 'UTF-8');
+        $ascii = iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $value);
+        $value = $ascii !== false ? $ascii : $value;
+        return trim(preg_replace('/[^A-Z0-9]+/', ' ', $value) ?: '');
     }
 
     private function hasActiveHash(int $idUsuario, string $arquivoHash, PDO $db): bool
@@ -132,20 +221,52 @@ class cExtratoImportacao
         if (!$lote || $lote['status'] !== 'processado') {
             return false;
         }
-        $idProprietario = (int)$lote['id_usuario'];
 
         $db = cDataBase::getConnection();
         $db->beginTransaction();
 
         try {
-            $operacoes = $db->prepare(
-                'UPDATE hc_operacao_financeira o
-                 INNER JOIN hc_lancamento l ON l.id_operacao = o.id
+            $operationStmt = $db->prepare(
+                'SELECT DISTINCT l.id_operacao
+                 FROM hc_lancamento l
                  INNER JOIN hc_extrato_item x ON x.id_lancamento = l.id
-                 SET o.status = "estornado", o.atualizado_em = NOW()
-                 WHERE x.id_importacao = :id_importacao AND o.id_usuario = :id_usuario AND o.status = "ativo"'
+                 WHERE x.id_importacao = :id_importacao
+                   AND l.id_operacao IS NOT NULL'
             );
-            $operacoes->execute(['id_importacao' => $idImportacao, 'id_usuario' => $idProprietario]);
+            $operationStmt->execute(['id_importacao' => $idImportacao]);
+            $operationIds = array_map('intval', $operationStmt->fetchAll(PDO::FETCH_COLUMN));
+
+            $invoiceIds = [];
+            if ($operationIds !== []) {
+                $placeholders = implode(',', array_fill(0, count($operationIds), '?'));
+                $invoiceStmt = $db->prepare(
+                    'SELECT DISTINCT id_fatura
+                     FROM hc_fatura_pagamento
+                     WHERE id_operacao IN (' . $placeholders . ')'
+                );
+                $invoiceStmt->execute($operationIds);
+                $invoiceIds = array_map('intval', $invoiceStmt->fetchAll(PDO::FETCH_COLUMN));
+
+                $deletePayments = $db->prepare(
+                    'DELETE FROM hc_fatura_pagamento
+                     WHERE id_operacao IN (' . $placeholders . ')'
+                );
+                $deletePayments->execute($operationIds);
+
+                $operations = $db->prepare(
+                    'UPDATE hc_operacao_financeira
+                     SET status = "estornado", atualizado_em = NOW()
+                     WHERE id IN (' . $placeholders . ') AND status = "ativo"'
+                );
+                $operations->execute($operationIds);
+
+                $operationMovements = $db->prepare(
+                    'UPDATE hc_lancamento
+                     SET status = "estornado", atualizado_em = NOW()
+                     WHERE id_operacao IN (' . $placeholders . ') AND status = "ativo"'
+                );
+                $operationMovements->execute($operationIds);
+            }
 
             $lancamentos = $db->prepare(
                 'UPDATE hc_lancamento l
@@ -162,6 +283,21 @@ class cExtratoImportacao
             $loteStmt->execute(['id' => $idImportacao]);
             if ($loteStmt->rowCount() !== 1) {
                 throw new RuntimeException('O lote nao pode ser estornado.');
+            }
+
+            if ($invoiceIds !== []) {
+                $recalculate = $db->prepare(
+                    'UPDATE hc_fatura f
+                     SET f.status = IF(
+                         (SELECT COALESCE(SUM(p.valor), 0) FROM hc_fatura_pagamento p WHERE p.id_fatura = f.id) >= f.valor_total,
+                         "paga",
+                         "fechada"
+                     ), f.atualizado_em = NOW()
+                     WHERE f.id = :id'
+                );
+                foreach ($invoiceIds as $invoiceId) {
+                    $recalculate->execute(['id' => $invoiceId]);
+                }
             }
 
             $db->commit();

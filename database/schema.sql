@@ -207,6 +207,14 @@ CREATE TABLE IF NOT EXISTS hc_extrato_item (
   id_fatura INT(11) UNSIGNED NULL DEFAULT NULL,
   linha_origem INT(11) UNSIGNED NOT NULL,
   identificador_origem VARCHAR(255) CHARACTER SET ascii COLLATE ascii_bin NULL DEFAULT NULL,
+  impressao_semantica CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL DEFAULT NULL,
+  impressao_semantica_ativa CHAR(64) CHARACTER SET ascii COLLATE ascii_bin
+    GENERATED ALWAYS AS (
+      CASE
+        WHEN status IN ('pendente','validado','ativo') THEN impressao_semantica
+        ELSE NULL
+      END
+    ) STORED,
   estabelecimento VARCHAR(180) NULL DEFAULT NULL,
   parcela_atual INT(11) UNSIGNED NULL DEFAULT NULL,
   parcela_total INT(11) UNSIGNED NULL DEFAULT NULL,
@@ -222,6 +230,7 @@ CREATE TABLE IF NOT EXISTS hc_extrato_item (
   PRIMARY KEY (id),
   UNIQUE KEY hc_extrato_item_importacao_linha_unique (id_importacao, linha_origem),
   UNIQUE KEY hc_extrato_item_importacao_identificador_unique (id_importacao, identificador_origem),
+  UNIQUE KEY hc_extrato_item_impressao_semantica_ativa_unq (impressao_semantica_ativa),
   UNIQUE KEY hc_extrato_item_lancamento_unique (id_lancamento),
   KEY hc_extrato_item_importacao_status_idx (id_importacao, status),
   KEY hc_extrato_item_fatura_idx (id_fatura),
