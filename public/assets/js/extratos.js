@@ -11,8 +11,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const faturaWrapper = form.querySelector('[data-extrato-fatura-wrapper]');
     const fatura = form.querySelector('[data-extrato-fatura]');
     const contas = window.extratoContas || [];
+    const layoutsFatura = ['fatura_csv_v01', 'fatura_bb_ofx_v01'];
     const isFatura = () => tipoDocumento?.value === 'fatura';
-    const layoutsDisponiveis = () => (window.extratoLayouts[banco.value] || []).filter((item) => isFatura() ? item.codigo === 'fatura_csv_v01' : item.codigo !== 'fatura_csv_v01');
+    const layoutsDisponiveis = () => (window.extratoLayouts[banco.value] || []).filter((item) => isFatura() ? layoutsFatura.includes(item.codigo) : !layoutsFatura.includes(item.codigo));
     const atualizarFaturas = () => {
         if (!fatura) return;
         const contaId = conta.value;

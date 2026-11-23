@@ -50,8 +50,9 @@ if (!$layout || !in_array($layout->getCodigoBanco(), [$banco->getCodigo(), '*'],
 }
 
 $fatura = $tipoDocumento === 'fatura' ? new cFatura($idFatura, $idUsuario) : null;
-if ($tipoDocumento === 'fatura' && (!$fatura?->getId() || $fatura->getIdContaCartao() !== $idConta || $conta->getTipo() !== 'cartao_credito' || $layout->getCodigo() !== 'fatura_csv_v01')) {
-    flash('error', 'Selecione uma fatura, uma conta de cartao e o layout de fatura CSV.');
+$layoutsFatura = ['fatura_csv_v01', 'fatura_bb_ofx_v01'];
+if ($tipoDocumento === 'fatura' && (!$fatura?->getId() || $fatura->getIdContaCartao() !== $idConta || $conta->getTipo() !== 'cartao_credito' || !in_array($layout->getCodigo(), $layoutsFatura, true))) {
+    flash('error', 'Selecione uma fatura, uma conta de cartao e um layout de fatura compativel.');
     redirect($voltar);
 }
 
@@ -72,7 +73,12 @@ try {
     if ($items === []) throw new RuntimeException('Nenhum movimento foi encontrado no arquivo.');
     $id = (new cExtratoImportacao())->criar($idUsuario, $idBanco, $idConta, $layout->getCodigo(), $dataExtrato, $periodo, basename((string)$arquivo['name']), (string)hash_file('sha256', $target), $items, $tipoDocumento, $fatura?->getId());
     if ($fatura) $fatura->attachImport($id, $idUsuario);
-    flash('success', count($items) . ' itens importados para validacao.');
+    $totalPagamentos = method_exists($layout, 'getPayments') ? count($layout->getPayments()) : 0;
+    $mensagem = count($items) . ' itens importados para validacao.';
+    if ($totalPagamentos > 0) {
+        $mensagem .= ' ' . $totalPagamentos . ' pagamentos de fatura foram reconhecidos e nao foram tratados como receita.';
+    }
+    flash('success', $mensagem);
     redirect(appUrl('extratos/itens?id=' . $id));
 } catch (Throwable $e) {
     if (isset($target) && is_file($target)) {

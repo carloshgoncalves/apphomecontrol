@@ -5,6 +5,7 @@ require_once __DIR__ . '/cLayoutExtratoBancoBrasilCsvV02.php';
 require_once __DIR__ . '/cLayoutExtratoBancoBrasilOfxV01.php';
 require_once __DIR__ . '/cLayoutExtratoNubankCsvV01.php';
 require_once __DIR__ . '/cLayoutFaturaCsvV01.php';
+require_once __DIR__ . '/cLayoutFaturaBancoBrasilOfxV01.php';
 
 class cLayoutsExtrato
 {
@@ -16,6 +17,7 @@ class cLayoutsExtrato
             new cLayoutExtratoBancoBrasilOfxV01(),
             new cLayoutExtratoNubankCsvV01(),
             new cLayoutFaturaCsvV01(),
+            new cLayoutFaturaBancoBrasilOfxV01(),
         ];
 
         if ($codigoBanco === null) {
