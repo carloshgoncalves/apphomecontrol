@@ -63,7 +63,7 @@ function attachmentIcon(array $attachment): string
     <label>Tempo previsto
         <input name="tempo_previsto" required maxlength="100" value="<?php echo e($project->getTempoPrevisto()); ?>" placeholder="Ex.: 3 meses">
     </label>
-    <label>Ordem de prioridade
+    <label>Prioridade numérica
         <input type="number" name="ordem_prioridade" required min="1" step="1" value="<?php echo $project->getOrdemPrioridade(); ?>">
         <small>Use 1 para a prioridade mais alta.</small>
     </label>
@@ -161,7 +161,7 @@ function attachmentIcon(array $attachment): string
                         <select name="id_subprojeto" required>
                             <option value="">Selecione</option>
                             <?php foreach ($availableSubprojects as $available): ?>
-                                <option value="<?php echo (int)$available['id']; ?>"><?php echo e($available['nome']); ?></option>
+                                <option value="<?php echo (int)$available['id']; ?>"><?php echo e($available['nome']); ?> — prioridade global <?php echo (int)$available['ordem_prioridade']; ?></option>
                             <?php endforeach; ?>
                         </select>
                     </label>
@@ -171,6 +171,9 @@ function attachmentIcon(array $attachment): string
                                 <option value="<?php echo e($status); ?>"><?php echo e(cProjeto::getDependencyStatusLabel($status)); ?></option>
                             <?php endforeach; ?>
                         </select>
+                    </label>
+                    <label>Prioridade neste projeto
+                        <input type="number" name="ordem_prioridade" required min="1" step="1" value="<?php echo count($subprojects) + 1; ?>">
                     </label>
                     <button class="primary" type="submit">Vincular</button>
                 </form>
@@ -186,12 +189,15 @@ function attachmentIcon(array $attachment): string
                         <article class="subproject-item">
                             <div>
                                 <a href="<?php echo appUrl('projetos/editar?id=' . (int)$subproject['id_subprojeto']); ?>"><?php echo e($subproject['nome']); ?></a>
-                                <small><?php echo e(cProjeto::getSituationLabel((string)$subproject['situacao'])); ?> · prioridade <?php echo (int)$subproject['ordem_prioridade']; ?></small>
+                                <small><?php echo e(cProjeto::getSituationLabel((string)$subproject['situacao'])); ?> · prioridade neste projeto <?php echo (int)$subproject['prioridade_relacao']; ?> · prioridade global <?php echo (int)$subproject['prioridade_projeto']; ?></small>
                             </div>
                             <form method="post" action="<?php echo appUrl('projetos/subprojetos/atualizar'); ?>" class="subproject-status-form">
                                 <?php echo csrfField(); ?>
                                 <input type="hidden" name="id_projeto" value="<?php echo (int)$project->getId(); ?>">
                                 <input type="hidden" name="id_relacao" value="<?php echo (int)$subproject['id']; ?>">
+                                <label>Prioridade
+                                    <input type="number" name="ordem_prioridade" required min="1" step="1" value="<?php echo (int)$subproject['prioridade_relacao']; ?>">
+                                </label>
                                 <select name="status_dependencia" aria-label="Status da dependência de <?php echo e($subproject['nome']); ?>">
                                     <?php foreach (cProjeto::getDependencyStatuses() as $status): ?>
                                         <option value="<?php echo e($status); ?>" <?php echo $subproject['status_dependencia'] === $status ? 'selected' : ''; ?>><?php echo e(cProjeto::getDependencyStatusLabel($status)); ?></option>

@@ -170,8 +170,7 @@ class cClassificadorExtrato
     private function ensureCategories(int $userId): array
     {
         $db = cDataBase::getConnection();
-        $existingStmt = $db->prepare('SELECT id, tipo, nome FROM hc_categoria WHERE id_usuario = :id_usuario');
-        $existingStmt->execute(['id_usuario' => $userId]);
+        $existingStmt = $db->query('SELECT id, tipo, nome FROM hc_categoria');
         $result = ['receita' => [], 'despesa' => []];
         foreach ($existingStmt->fetchAll() ?: [] as $row) {
             $result[$row['tipo']][$row['nome']] = (int)$row['id'];

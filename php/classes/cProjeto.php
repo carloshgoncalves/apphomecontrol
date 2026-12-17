@@ -117,7 +117,10 @@ class cProjeto
             $params['busca_tempo'] = $search;
         }
 
-        if (in_array($filters['situacao'] ?? '', self::getSituations(), true)) {
+        if (($filters['situacao'] ?? '') === 'nao_concluidos') {
+            $where[] = 'p.situacao <> :situacao_concluida';
+            $params['situacao_concluida'] = 'concluida';
+        } elseif (in_array($filters['situacao'] ?? '', self::getSituations(), true)) {
             $where[] = 'p.situacao = :situacao';
             $params['situacao'] = $filters['situacao'];
         }
@@ -293,11 +296,15 @@ class cProjeto
 
         $db = cDataBase::getConnection();
         $stmt = $db->prepare(
-            'SELECT ps.*, p.nome, p.situacao, p.ordem_prioridade
+            'SELECT ps.*,
+                    ps.ordem_prioridade AS prioridade_relacao,
+                    p.nome,
+                    p.situacao,
+                    p.ordem_prioridade AS prioridade_projeto
              FROM hc_projeto_subprojeto ps
              INNER JOIN hc_projeto p ON p.id = ps.id_subprojeto
              WHERE ps.id_projeto_pai = :id_projeto
-             ORDER BY p.ordem_prioridade ASC, p.nome ASC'
+             ORDER BY ps.ordem_prioridade ASC, p.ordem_prioridade ASC, p.nome ASC'
         );
         $stmt->execute(['id_projeto' => $this->id]);
 
@@ -336,7 +343,7 @@ class cProjeto
         ));
     }
 
-    public function addSubproject(int $subprojectId, string $dependencyStatus): bool
+    public function addSubproject(int $subprojectId, string $dependencyStatus, int $priority): bool
     {
         if (
             $this->id === null
@@ -358,14 +365,15 @@ class cProjeto
         try {
             $stmt = $db->prepare(
                 'INSERT INTO hc_projeto_subprojeto
-                    (id_projeto_pai, id_subprojeto, status_dependencia, criado_em, atualizado_em)
+                    (id_projeto_pai, id_subprojeto, ordem_prioridade, status_dependencia, criado_em, atualizado_em)
                  VALUES
-                    (:id_projeto_pai, :id_subprojeto, :status_dependencia, NOW(), NOW())'
+                    (:id_projeto_pai, :id_subprojeto, :ordem_prioridade, :status_dependencia, NOW(), NOW())'
             );
 
             return $stmt->execute([
                 'id_projeto_pai' => $this->id,
                 'id_subprojeto' => $subprojectId,
+                'ordem_prioridade' => max(1, $priority),
                 'status_dependencia' => $dependencyStatus,
             ]);
         } catch (PDOException $exception) {
@@ -376,7 +384,7 @@ class cProjeto
         }
     }
 
-    public function updateSubprojectStatus(int $relationId, string $dependencyStatus): bool
+    public function updateSubprojectStatus(int $relationId, string $dependencyStatus, int $priority): bool
     {
         if (
             $this->id === null
@@ -389,10 +397,13 @@ class cProjeto
         $db = cDataBase::getConnection();
         $stmt = $db->prepare(
             'UPDATE hc_projeto_subprojeto
-             SET status_dependencia = :status_dependencia, atualizado_em = NOW()
+             SET ordem_prioridade = :ordem_prioridade,
+                 status_dependencia = :status_dependencia,
+                 atualizado_em = NOW()
              WHERE id = :id AND id_projeto_pai = :id_projeto_pai'
         );
         $stmt->execute([
+            'ordem_prioridade' => max(1, $priority),
             'status_dependencia' => $dependencyStatus,
             'id' => $relationId,
             'id_projeto_pai' => $this->id,

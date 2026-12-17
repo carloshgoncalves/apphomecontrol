@@ -6,9 +6,13 @@ require_once dirname(__DIR__, 2) . '/php/classes/cProjeto.php';
 require_once dirname(__DIR__, 2) . '/html/head.php';
 require_once dirname(__DIR__, 2) . '/html/menu.php';
 
+$requestedSituation = is_string($_GET['situacao'] ?? null) ? $_GET['situacao'] : '';
+$allowedSituationFilters = array_merge(['nao_concluidos', 'todas'], cProjeto::getSituations());
 $filters = [
     'busca' => is_string($_GET['busca'] ?? null) ? $_GET['busca'] : '',
-    'situacao' => is_string($_GET['situacao'] ?? null) ? $_GET['situacao'] : '',
+    'situacao' => in_array($requestedSituation, $allowedSituationFilters, true) && $requestedSituation !== ''
+        ? $requestedSituation
+        : 'nao_concluidos',
 ];
 $projects = (new cProjeto())->listAll($filters);
 ?>
@@ -16,12 +20,13 @@ $projects = (new cProjeto())->listAll($filters);
     <input type="hidden" name="r" value="projetos">
     <input name="busca" placeholder="Buscar projeto ou tempo previsto" value="<?php echo e($filters['busca']); ?>">
     <select name="situacao">
-        <option value="">Todas as situações</option>
+        <option value="nao_concluidos" <?php echo $filters['situacao'] === 'nao_concluidos' ? 'selected' : ''; ?>>Não concluídos</option>
         <?php foreach (cProjeto::getSituations() as $situation): ?>
             <option value="<?php echo e($situation); ?>" <?php echo $filters['situacao'] === $situation ? 'selected' : ''; ?>>
                 <?php echo e(cProjeto::getSituationLabel($situation)); ?>
             </option>
         <?php endforeach; ?>
+        <option value="todas" <?php echo $filters['situacao'] === 'todas' ? 'selected' : ''; ?>>Todas as situações</option>
     </select>
     <button>Filtrar</button>
     <a class="button primary" href="<?php echo appUrl('projetos/novo'); ?>">Novo projeto</a>
@@ -30,14 +35,14 @@ $projects = (new cProjeto())->listAll($filters);
 <?php if ($projects === []): ?>
     <section class="panel empty-state">
         <strong>Nenhum projeto encontrado.</strong>
-        <p>Cadastre o primeiro projeto da família para começar.</p>
+        <p>Altere os filtros ou cadastre um novo projeto.</p>
     </section>
 <?php else: ?>
     <section class="projeto-grid">
         <?php foreach ($projects as $project): ?>
             <article class="panel projeto-card projeto-tipo-<?php echo e($project['tipo']); ?> <?php echo $project['situacao'] === 'concluida' ? 'projeto-concluido' : ''; ?>">
                 <header class="projeto-card-header">
-                    <span class="projeto-prioridade" title="Ordem de prioridade">#<?php echo (int)$project['ordem_prioridade']; ?></span>
+                    <span class="projeto-prioridade" title="Prioridade numérica; 1 é a mais alta">Prioridade <?php echo (int)$project['ordem_prioridade']; ?></span>
                     <div class="projeto-card-badges">
                         <span class="projeto-tipo tipo-<?php echo e($project['tipo']); ?>"><?php echo e(cProjeto::getTypeLabel($project['tipo'])); ?></span>
                         <span class="projeto-situacao situacao-<?php echo e($project['situacao']); ?>">
