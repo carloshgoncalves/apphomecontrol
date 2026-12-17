@@ -191,8 +191,20 @@ class cExtratoImportacao
     public function validarItem(int $idItem, int $idImportacao, int $idUsuario, ?int $idCategoria): bool
     {
         $db = cDataBase::getConnection();
-        $stmt = $db->prepare('UPDATE hc_extrato_item SET id_categoria = :id_categoria, status = "validado", atualizado_em = NOW() WHERE id = :id AND id_importacao = :id_importacao AND status IN ("pendente", "validado")');
-        return $stmt->execute(['id_categoria' => $idCategoria, 'id' => $idItem, 'id_importacao' => $idImportacao]);
+        $stmt = $db->prepare(
+            'UPDATE hc_extrato_item
+             SET id_categoria = :id_categoria, status = "validado", atualizado_em = NOW()
+             WHERE id = :id
+               AND id_importacao = :id_importacao
+               AND status = "pendente"'
+        );
+        $stmt->execute([
+            'id_categoria' => $idCategoria,
+            'id' => $idItem,
+            'id_importacao' => $idImportacao,
+        ]);
+
+        return $stmt->rowCount() === 1;
     }
 
     public function validarTodos(int $idImportacao, int $idUsuario): int

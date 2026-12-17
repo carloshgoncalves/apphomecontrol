@@ -5,6 +5,7 @@ require_once __DIR__ . '/cDataBase.php';
 class cUsuario
 {
     private ?int $id = null;
+    private string $nome = '';
     private ?string $usuario = null;
     private ?string $senha = null;
 
@@ -18,11 +19,12 @@ class cUsuario
     public function initById(int $id): void
     {
         $db = cDataBase::getConnection();
-        $stmt = $db->prepare('SELECT id, usuario, senha FROM hc_usuario WHERE id = :id');
+        $stmt = $db->prepare('SELECT id, nome, usuario, senha FROM hc_usuario WHERE id = :id');
         $stmt->execute(['id' => $id]);
 
         if ($row = $stmt->fetch()) {
             $this->id = (int)$row['id'];
+            $this->nome = $row['nome'];
             $this->usuario = $row['usuario'];
             $this->senha = $row['senha'];
         }
@@ -31,11 +33,12 @@ class cUsuario
     public function initByUsuario(string $usuario): void
     {
         $db = cDataBase::getConnection();
-        $stmt = $db->prepare('SELECT id, usuario, senha FROM hc_usuario WHERE usuario = :usuario LIMIT 1');
+        $stmt = $db->prepare('SELECT id, nome, usuario, senha FROM hc_usuario WHERE usuario = :usuario LIMIT 1');
         $stmt->execute(['usuario' => trim($usuario)]);
 
         if ($row = $stmt->fetch()) {
             $this->id = (int)$row['id'];
+            $this->nome = $row['nome'];
             $this->usuario = $row['usuario'];
             $this->senha = $row['senha'];
         }
@@ -57,8 +60,8 @@ class cUsuario
     {
         $db = cDataBase::getConnection();
         $stmt = $db->prepare(
-            'INSERT INTO hc_usuario (usuario, senha, criado_em, atualizado_em)
-             VALUES (:usuario, :senha, NOW(), NOW())'
+            'INSERT INTO hc_usuario (nome, usuario, senha, criado_em, atualizado_em)
+             VALUES (:nome, :usuario, :senha, NOW(), NOW())'
         );
 
         $ok = $stmt->execute($this->toArray());
@@ -73,6 +76,7 @@ class cUsuario
     {
         $db = cDataBase::getConnection();
         $data = [
+            'nome' => $this->nome,
             'usuario' => $this->usuario,
             'id' => $this->id,
         ];
@@ -81,11 +85,11 @@ class cUsuario
         if ($this->senha !== null) {
             $data['senha'] = $this->senha;
             $stmt = $db->prepare(
-                'UPDATE hc_usuario SET usuario = :usuario, senha = :senha, atualizado_em = NOW() WHERE id = :id'
+                'UPDATE hc_usuario SET nome = :nome, usuario = :usuario, senha = :senha, atualizado_em = NOW() WHERE id = :id'
             );
         } else {
             $stmt = $db->prepare(
-                'UPDATE hc_usuario SET usuario = :usuario, atualizado_em = NOW() WHERE id = :id'
+                'UPDATE hc_usuario SET nome = :nome, usuario = :usuario, atualizado_em = NOW() WHERE id = :id'
             );
         }
 
@@ -106,6 +110,7 @@ class cUsuario
     private function toArray(): array
     {
         return [
+            'nome' => $this->nome,
             'usuario' => $this->usuario,
             'senha' => $this->senha,
         ];
@@ -113,10 +118,10 @@ class cUsuario
 
     public function listar(array $filtros = []): array
     {
-        $orderBy = ['usuario' => 'usuario', 'criado_em' => 'criado_em'][$filtros['ordenar'] ?? ''] ?? 'usuario';
+        $orderBy = ['nome' => 'nome', 'usuario' => 'usuario', 'criado_em' => 'criado_em'][$filtros['ordenar'] ?? ''] ?? 'nome';
         $direction = ($filtros['direcao'] ?? '') === 'desc' ? 'DESC' : 'ASC';
         $db = cDataBase::getConnection();
-        $stmt = $db->prepare('SELECT id, usuario, criado_em, atualizado_em FROM hc_usuario ORDER BY ' . $orderBy . ' ' . $direction);
+        $stmt = $db->prepare('SELECT id, nome, usuario, criado_em, atualizado_em FROM hc_usuario ORDER BY ' . $orderBy . ' ' . $direction);
         $stmt->execute();
 
         return $stmt->fetchAll() ?: [];
@@ -139,6 +144,28 @@ class cUsuario
         return (int)$stmt->fetchColumn() === 0;
     }
 
+    public function listForSelection(): array
+    {
+        $db = cDataBase::getConnection();
+        $stmt = $db->query('SELECT id, nome FROM hc_usuario ORDER BY nome, id');
+
+        return $stmt->fetchAll() ?: [];
+    }
+
+    public function exists(int $id): bool
+    {
+        $db = cDataBase::getConnection();
+        $stmt = $db->prepare('SELECT COUNT(*) FROM hc_usuario WHERE id = :id');
+        $stmt->execute(['id' => $id]);
+
+        return (int)$stmt->fetchColumn() === 1;
+    }
+
+    public function setNome(string $nome): void
+    {
+        $this->nome = trim($nome);
+    }
+
     public function setUsuario(string $usuario): void
     {
         $this->usuario = trim($usuario);
@@ -155,6 +182,11 @@ class cUsuario
     public function getId(): ?int
     {
         return $this->id;
+    }
+
+    public function getNome(): string
+    {
+        return $this->nome;
     }
 
     public function getUsuario(): ?string

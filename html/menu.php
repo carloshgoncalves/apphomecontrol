@@ -9,7 +9,9 @@ $usuarioNome = $_SESSION['user_name'] ?? 'Usuario';
     </a>
     <nav>
         <a href="<?php echo appUrl('dashboard'); ?>">Dashboard</a>
+        <a href="<?php echo appUrl('projetos'); ?>">Projetos da família</a>
         <a href="<?php echo appUrl('lancamentos'); ?>">Lancamentos</a>
+        <a href="<?php echo appUrl('balancete-sintetico'); ?>">Balancete sintetico</a>
         <a href="<?php echo appUrl('extratos'); ?>">Importar extrato</a>
         <a href="<?php echo appUrl('contas'); ?>">Contas</a>
         <a href="<?php echo appUrl('bancos'); ?>">Bancos</a>

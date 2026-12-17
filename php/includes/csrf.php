@@ -24,10 +24,17 @@ function validateCsrf(): void
         session_start();
     }
 
-    $token = $_POST['csrf_token'] ?? '';
-    if (!is_string($token) || !hash_equals($_SESSION['csrf_token'] ?? '', $token)) {
-        http_response_code(419);
+    $token = $_POST['csrf_token'] ?? null;
+    $sessionToken = $_SESSION['csrf_token'] ?? null;
+
+    if (
+        !is_string($token)
+        || $token === ''
+        || !is_string($sessionToken)
+        || $sessionToken === ''
+        || !hash_equals($sessionToken, $token)
+    ) {
+        http_response_code(403);
         exit('Sessao expirada. Volte e tente novamente.');
     }
 }
-

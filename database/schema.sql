@@ -1,5 +1,6 @@
 CREATE TABLE IF NOT EXISTS hc_usuario (
   id INT(11) UNSIGNED NOT NULL AUTO_INCREMENT,
+  nome VARCHAR(150) NOT NULL,
   usuario VARCHAR(80) NOT NULL,
   senha VARCHAR(255) NOT NULL,
   criado_em DATETIME NOT NULL,
@@ -79,6 +80,55 @@ CREATE TABLE IF NOT EXISTS hc_lancamento (
   CONSTRAINT hc_lancamento_usuario_fk FOREIGN KEY (id_usuario) REFERENCES hc_usuario(id) ON DELETE CASCADE,
   CONSTRAINT hc_lancamento_conta_fk FOREIGN KEY (id_conta) REFERENCES hc_conta(id) ON DELETE CASCADE,
   CONSTRAINT hc_lancamento_categoria_fk FOREIGN KEY (id_categoria) REFERENCES hc_categoria(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS hc_projeto (
+  id INT(11) UNSIGNED NOT NULL AUTO_INCREMENT,
+  id_usuario INT(11) UNSIGNED NOT NULL,
+  id_responsavel INT(11) UNSIGNED NULL DEFAULT NULL,
+  nome VARCHAR(150) NOT NULL,
+  tempo_previsto VARCHAR(100) NOT NULL,
+  ordem_prioridade INT(11) UNSIGNED NOT NULL DEFAULT 1,
+  valor_previsto DECIMAL(15,2) NOT NULL DEFAULT 0.00,
+  data_criacao DATE NOT NULL,
+  situacao ENUM('criada','em_andamento','planejar','orcamento','concluida') NOT NULL DEFAULT 'criada',
+  criado_em DATETIME NOT NULL,
+  atualizado_em DATETIME NOT NULL,
+  PRIMARY KEY (id),
+  KEY hc_projeto_prioridade_idx (ordem_prioridade, situacao),
+  KEY hc_projeto_usuario_data_idx (id_usuario, data_criacao),
+  KEY hc_projeto_responsavel_idx (id_responsavel),
+  CONSTRAINT hc_projeto_usuario_fk FOREIGN KEY (id_usuario) REFERENCES hc_usuario(id) ON DELETE CASCADE,
+  CONSTRAINT hc_projeto_responsavel_fk FOREIGN KEY (id_responsavel) REFERENCES hc_usuario(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS hc_projeto_anexo (
+  id INT(11) UNSIGNED NOT NULL AUTO_INCREMENT,
+  id_projeto INT(11) UNSIGNED NOT NULL,
+  nome_original VARCHAR(255) NOT NULL,
+  nome_arquivo VARCHAR(255) NOT NULL,
+  mime_type VARCHAR(120) NOT NULL,
+  extensao VARCHAR(20) NOT NULL,
+  tamanho INT(11) UNSIGNED NOT NULL,
+  criado_em DATETIME NOT NULL,
+  PRIMARY KEY (id),
+  KEY hc_projeto_anexo_projeto_idx (id_projeto),
+  CONSTRAINT hc_projeto_anexo_projeto_fk FOREIGN KEY (id_projeto) REFERENCES hc_projeto(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS hc_projeto_subprojeto (
+  id INT(11) UNSIGNED NOT NULL AUTO_INCREMENT,
+  id_projeto_pai INT(11) UNSIGNED NOT NULL,
+  id_subprojeto INT(11) UNSIGNED NOT NULL,
+  status_dependencia ENUM('planejada','aguardando','liberada','bloqueada','concluida') NOT NULL DEFAULT 'planejada',
+  criado_em DATETIME NOT NULL,
+  atualizado_em DATETIME NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY hc_projeto_subprojeto_unq (id_projeto_pai, id_subprojeto),
+  KEY hc_projeto_subprojeto_filho_idx (id_subprojeto),
+  KEY hc_projeto_subprojeto_status_idx (status_dependencia),
+  CONSTRAINT hc_projeto_subprojeto_pai_fk FOREIGN KEY (id_projeto_pai) REFERENCES hc_projeto(id) ON DELETE CASCADE,
+  CONSTRAINT hc_projeto_subprojeto_filho_fk FOREIGN KEY (id_subprojeto) REFERENCES hc_projeto(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS hc_extrato_importacao (

@@ -242,6 +242,9 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit('Metodo nao permitido.');
 }
 
+require_once dirname(__DIR__) . '/php/includes/bootstrap.php';
+validateCsrf();
+
 header('Content-Type: text/plain; charset=UTF-8');
 header('X-Accel-Buffering: none');
 @ob_end_clean();

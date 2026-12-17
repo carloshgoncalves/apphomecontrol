@@ -10,7 +10,7 @@ $usuario = new cUsuario();
 if ($usuario->authenticate($_POST['usuario'] ?? '', $_POST['senha'] ?? '')) {
     session_regenerate_id(true);
     $_SESSION['user_id'] = $usuario->getId();
-    $_SESSION['user_name'] = $usuario->getUsuario();
+    $_SESSION['user_name'] = $usuario->getNome();
 
     redirect(appUrl('dashboard'));
 }

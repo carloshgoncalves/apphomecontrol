@@ -13,8 +13,11 @@ $usuario = new cUsuario($id ?: null);
     <?php echo csrfField(); ?>
     <input type="hidden" name="id" value="<?php echo (int)($usuario->getId() ?? 0); ?>">
 
-    <label>Usuario
-        <input name="usuario" required maxlength="80" value="<?php echo e($usuario->getUsuario()); ?>" autofocus>
+    <label>Nome
+        <input name="nome" required maxlength="150" value="<?php echo e($usuario->getNome()); ?>" autofocus>
+    </label>
+    <label>Usuário de acesso
+        <input name="usuario" required maxlength="80" value="<?php echo e($usuario->getUsuario()); ?>">
     </label>
     <label class="full">Senha
         <input type="password" name="senha" <?php echo $usuario->getId() ? '' : 'required'; ?> minlength="6">

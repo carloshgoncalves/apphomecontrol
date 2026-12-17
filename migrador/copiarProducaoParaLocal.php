@@ -55,12 +55,15 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit('Metodo nao permitido.');
 }
 
-require_once dirname(__DIR__) . '/php/includes/verificarSessao.php';
+require_once dirname(__DIR__) . '/php/includes/bootstrap.php';
 validateCsrf();
 
 header('Content-Type: text/plain; charset=UTF-8');
 header('X-Accel-Buffering: none');
 @ob_end_clean();
+
+$sourcePdo = null;
+$targetPdo = null;
 
 try {
     $config = require __DIR__ . '/config.php';
@@ -72,40 +75,40 @@ try {
     }
 
     $options = [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC];
-    $source = new PDO('mysql:host=' . $production['host'] . ';port=' . $production['port'] . ';dbname=' . $production['database'] . ';charset=' . $production['charset'], $production['username'], $production['password'], $options);
-    $target = new PDO('mysql:host=' . $local['host'] . ';port=' . $local['port'] . ';dbname=' . $local['database'] . ';charset=' . $local['charset'], $local['username'], $local['password'], $options);
-    $sourceTables = tabelasHomeControl($source);
+    $sourcePdo = new PDO('mysql:host=' . $production['host'] . ';port=' . $production['port'] . ';dbname=' . $production['database'] . ';charset=' . $production['charset'], $production['username'], $production['password'], $options);
+    $targetPdo = new PDO('mysql:host=' . $local['host'] . ';port=' . $local['port'] . ';dbname=' . $local['database'] . ';charset=' . $local['charset'], $local['username'], $local['password'], $options);
+    $sourceTables = tabelasHomeControl($sourcePdo);
     if ($sourceTables === []) {
         throw new RuntimeException('Nenhuma tabela do Home Control foi encontrada em producao.');
     }
 
-    $backup = criarBackupLocal($target, tabelasHomeControl($target));
+    $backup = criarBackupLocal($targetPdo, tabelasHomeControl($targetPdo));
     sendLog('[SUCCESS] Backup local criado: ' . basename($backup));
-    $target->exec('SET FOREIGN_KEY_CHECKS=0');
-    foreach (array_unique(array_merge(tabelasHomeControl($target), $sourceTables)) as $table) {
-        $target->exec("DROP TABLE IF EXISTS `{$table}`");
+    $targetPdo->exec('SET FOREIGN_KEY_CHECKS=0');
+    foreach (array_unique(array_merge(tabelasHomeControl($targetPdo), $sourceTables)) as $table) {
+        $targetPdo->exec("DROP TABLE IF EXISTS `{$table}`");
     }
     foreach ($sourceTables as $table) {
-        $create = $source->query("SHOW CREATE TABLE `{$table}`")->fetch(PDO::FETCH_NUM);
-        $target->exec($create[1]);
-        $rows = $source->query("SELECT * FROM `{$table}`");
+        $create = $sourcePdo->query("SHOW CREATE TABLE `{$table}`")->fetch(PDO::FETCH_NUM);
+        $targetPdo->exec($create[1]);
+        $rows = $sourcePdo->query("SELECT * FROM `{$table}`");
         $total = 0;
         $insert = null;
         while ($row = $rows->fetch()) {
             if ($insert === null) {
                 $columns = array_keys($row);
-                $insert = $target->prepare("INSERT INTO `{$table}` (`" . implode('`,`', $columns) . '`) VALUES (' . implode(',', array_fill(0, count($columns), '?')) . ')');
+                $insert = $targetPdo->prepare("INSERT INTO `{$table}` (`" . implode('`,`', $columns) . '`) VALUES (' . implode(',', array_fill(0, count($columns), '?')) . ')');
             }
             $insert->execute(array_values($row));
             $total++;
         }
         sendLog('[SUCCESS] ' . $table . ': ' . $total . ' registros copiados.');
     }
-    $target->exec('SET FOREIGN_KEY_CHECKS=1');
+    $targetPdo->exec('SET FOREIGN_KEY_CHECKS=1');
     sendLog('[SUCCESS] Copia da producao para o banco local finalizada.');
 } catch (Throwable $e) {
-    if (isset($target)) {
-        $target->exec('SET FOREIGN_KEY_CHECKS=1');
+    if ($targetPdo instanceof PDO) {
+        $targetPdo->exec('SET FOREIGN_KEY_CHECKS=1');
     }
     sendLog('[ERROR] Erro: ' . $e->getMessage());
 }

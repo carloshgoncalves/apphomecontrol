@@ -184,6 +184,70 @@ class cLancamento
         return $stmt->fetch() ?: ['receitas' => 0, 'despesas' => 0];
     }
 
+    public function getSyntheticBalance(int $idUsuario, string $dataInicial, string $dataFinal, ?int $idConta = null): array
+    {
+        $where = [
+            'l.id_usuario = :id_usuario',
+            'l.status = "ativo"',
+            'l.data_movimento BETWEEN :data_inicial AND :data_final',
+        ];
+        $params = [
+            'id_usuario' => $idUsuario,
+            'data_inicial' => $dataInicial,
+            'data_final' => $dataFinal,
+        ];
+
+        if ($idConta !== null) {
+            $where[] = 'l.id_conta = :id_conta';
+            $params['id_conta'] = $idConta;
+        }
+
+        $db = cDataBase::getConnection();
+        $contasStmt = $db->prepare(
+            'SELECT c.id, c.nome AS conta_nome, b.nome AS banco_nome,
+                COUNT(l.id) AS quantidade,
+                COALESCE(SUM(CASE WHEN l.tipo = "receita" THEN l.valor ELSE 0 END), 0) AS receitas,
+                COALESCE(SUM(CASE WHEN l.tipo = "despesa" THEN l.valor ELSE 0 END), 0) AS despesas
+             FROM hc_lancamento l
+             INNER JOIN hc_conta c ON c.id = l.id_conta
+             INNER JOIN hc_banco b ON b.id = c.id_banco
+             WHERE ' . implode(' AND ', $where) . '
+             GROUP BY c.id, c.nome, b.nome
+             ORDER BY b.nome, c.nome'
+        );
+        $contasStmt->execute($params);
+        $contas = $contasStmt->fetchAll() ?: [];
+
+        $categoriasStmt = $db->prepare(
+            'SELECT l.tipo, l.id_categoria,
+                COALESCE(cat.nome, "Sem categoria") AS categoria_nome,
+                cat.cor AS categoria_cor,
+                COUNT(l.id) AS quantidade,
+                COALESCE(SUM(l.valor), 0) AS total
+             FROM hc_lancamento l
+             LEFT JOIN hc_categoria cat ON cat.id = l.id_categoria
+             WHERE ' . implode(' AND ', $where) . '
+             GROUP BY l.tipo, l.id_categoria, cat.nome, cat.cor
+             ORDER BY FIELD(l.tipo, "receita", "despesa"), categoria_nome'
+        );
+        $categoriasStmt->execute($params);
+        $categorias = $categoriasStmt->fetchAll() ?: [];
+
+        $receitas = round(array_sum(array_map(static fn(array $conta): float => (float)$conta['receitas'], $contas)), 2);
+        $despesas = round(array_sum(array_map(static fn(array $conta): float => (float)$conta['despesas'], $contas)), 2);
+
+        return [
+            'contas' => $contas,
+            'categorias' => $categorias,
+            'totais' => [
+                'quantidade' => array_sum(array_map(static fn(array $conta): int => (int)$conta['quantidade'], $contas)),
+                'receitas' => $receitas,
+                'despesas' => $despesas,
+                'resultado' => round($receitas - $despesas, 2),
+            ],
+        ];
+    }
+
     public function getId(): ?int { return $this->id; }
     public function getIdConta(): ?int { return $this->idConta; }
     public function getIdCategoria(): ?int { return $this->idCategoria; }
